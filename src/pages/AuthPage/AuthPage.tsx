@@ -1,22 +1,25 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTheme } from '@/contexts/ThemeContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/components/Toast/Toast';
+import { SunIcon, MoonIcon } from '@/components/Icons/Icons';
 import './AuthPage.css';
 
 export function AuthPage() {
   const [activeTab, setActiveTab] = useState<'signin' | 'signup'>('signin');
   const [isLoading, setIsLoading] = useState(false);
   const { signIn, signUp } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const { language, toggleLanguage, t } = useLanguage();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  // Sign In form state
   const [signInEmail, setSignInEmail] = useState('');
   const [signInPassword, setSignInPassword] = useState('');
   const [signInError, setSignInError] = useState('');
 
-  // Sign Up form state
   const [signUpInvCode, setSignUpInvCode] = useState('');
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
@@ -35,10 +38,10 @@ export function AuthPage() {
     setIsLoading(true);
     try {
       await signIn(signInEmail.trim(), signInPassword);
-      showToast('Signed in successfully!', 'success');
+      showToast(t('auth.loginSuccess'), 'success');
       navigate('/dashboard');
     } catch (error: any) {
-      setSignInError(error.message);
+      setSignInError(error.message || t('auth.loginFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -72,7 +75,7 @@ export function AuthPage() {
     try {
       await signUp(signUpInvCode.trim(), signUpEmail.trim(), signUpPassword);
       showToast(
-        'Account created! Please check your email to confirm.',
+        'Account created. Check your email to confirm.',
         'success'
       );
       setActiveTab('signin');
@@ -84,36 +87,61 @@ export function AuthPage() {
   };
 
   return (
-    <div className="auth-container">
+    <main className="auth-container" id="main-content">
+      <div className="auth-top-controls">
+        <button
+          type="button"
+          className="nav-lang-btn"
+          onClick={toggleLanguage}
+          aria-label={t('nav.toggleLanguage')}
+        >
+          {language === 'en' ? 'ID' : 'EN'}
+        </button>
+        <button
+          type="button"
+          className="nav-icon-btn"
+          onClick={toggleTheme}
+          aria-label={t('nav.toggleTheme')}
+        >
+          {theme === 'dark' ? <SunIcon size={17} /> : <MoonIcon size={17} />}
+        </button>
+      </div>
+
       <div className="auth-card">
         <div className="auth-header">
-          <h1>📋 Stillmove Planner</h1>
-          <p>Your personal productivity companion</p>
+          <h1>Stillmove Planner</h1>
+          <p>{t('auth.subtitle')}</p>
         </div>
 
-        <div className="auth-tabs">
+        <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'signin'}
             className={`auth-tab ${activeTab === 'signin' ? 'active' : ''}`}
             onClick={() => setActiveTab('signin')}
           >
-            Sign In
+            {t('auth.signIn')}
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'signup'}
             className={`auth-tab ${activeTab === 'signup' ? 'active' : ''}`}
             onClick={() => setActiveTab('signup')}
           >
-            Sign Up
+            {t('auth.signUp')}
           </button>
         </div>
 
         {activeTab === 'signin' && (
-          <form className="auth-form active" onSubmit={handleSignIn}>
+          <form className="auth-form" onSubmit={handleSignIn} noValidate>
             <div className="form-group">
-              <label htmlFor="signin-email">Email</label>
+              <label htmlFor="signin-email">{t('auth.email')}</label>
               <input
                 type="email"
                 id="signin-email"
-                placeholder="Enter your email"
+                placeholder="email@example.com"
                 value={signInEmail}
                 onChange={(e) => setSignInEmail(e.target.value)}
                 className={signInError ? 'error' : ''}
@@ -121,7 +149,7 @@ export function AuthPage() {
               />
             </div>
             <div className="form-group">
-              <label htmlFor="signin-password">Password</label>
+              <label htmlFor="signin-password">{t('auth.password')}</label>
               <input
                 type="password"
                 id="signin-password"
@@ -133,22 +161,22 @@ export function AuthPage() {
               />
             </div>
             {signInError && (
-              <div className="error-message show">{signInError}</div>
+              <div className="error-message" role="alert">{signInError}</div>
             )}
             <button
               type="submit"
-              className="auth-submit-btn"
+              className="btn-primary auth-submit-btn"
               disabled={isLoading}
             >
-              {isLoading ? 'Signing in...' : 'Sign In'}
+              {isLoading ? t('auth.signingIn') : t('auth.signIn')}
             </button>
           </form>
         )}
 
         {activeTab === 'signup' && (
-          <form className="auth-form active" onSubmit={handleSignUp}>
+          <form className="auth-form" onSubmit={handleSignUp} noValidate>
             <div className="form-group">
-              <label htmlFor="signup-invitation">Invitation Code</label>
+              <label htmlFor="signup-invitation">{t('auth.invitationCode')}</label>
               <input
                 type="text"
                 id="signup-invitation"
@@ -158,29 +186,29 @@ export function AuthPage() {
               />
             </div>
             <div className="form-group">
-              <label htmlFor="signup-email">Email</label>
+              <label htmlFor="signup-email">{t('auth.email')}</label>
               <input
                 type="email"
                 id="signup-email"
-                placeholder="Enter your email"
+                placeholder="email@example.com"
                 value={signUpEmail}
                 onChange={(e) => setSignUpEmail(e.target.value)}
                 autoComplete="email"
               />
             </div>
             <div className="form-group">
-              <label htmlFor="signup-password">Password</label>
+              <label htmlFor="signup-password">{t('auth.password')}</label>
               <input
                 type="password"
                 id="signup-password"
-                placeholder="Create a password"
+                placeholder="At least 6 characters"
                 value={signUpPassword}
                 onChange={(e) => setSignUpPassword(e.target.value)}
                 autoComplete="new-password"
               />
             </div>
             <div className="form-group">
-              <label htmlFor="signup-confirm">Confirm Password</label>
+              <label htmlFor="signup-confirm">{t('auth.confirmPassword')}</label>
               <input
                 type="password"
                 id="signup-confirm"
@@ -191,19 +219,19 @@ export function AuthPage() {
               />
             </div>
             {signUpError && (
-              <div className="error-message show">{signUpError}</div>
+              <div className="error-message" role="alert">{signUpError}</div>
             )}
             <button
               type="submit"
-              className="auth-submit-btn"
+              className="btn-primary auth-submit-btn"
               disabled={isLoading}
             >
-              {isLoading ? 'Creating account...' : 'Create Account'}
+              {isLoading ? t('auth.creatingAccount') : t('auth.createAccount')}
             </button>
           </form>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 

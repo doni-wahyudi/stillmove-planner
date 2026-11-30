@@ -3,6 +3,16 @@ import { useProfile } from '@/contexts/ProfileContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/components/Toast/Toast';
 import dataService from '@/services/DataService';
+import {
+  PackageIcon,
+  SearchIcon,
+  EditIcon,
+  TrashIcon,
+  CopyIcon,
+  CloseIcon,
+  ListChecksIcon,
+  MenuGridIcon,
+} from '@/components/Icons/Icons';
 import type {
   PantryItem,
   PantryItemFormData,
@@ -164,6 +174,7 @@ export function PantryPage() {
 
   const [items, setItems] = useState<PantryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [view, setView] = useState<'grid' | 'list' | 'shopping'>('grid');
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [filterLocation, setFilterLocation] = useState<string>('all');
@@ -180,19 +191,30 @@ export function PantryPage() {
   const loadItems = useCallback(async () => {
     if (!activeProfile?.id) return;
     setLoading(true);
+    setLoadError('');
     try {
       const data = await dataService.getPantryItems(activeProfile.id);
       setItems(data || []);
     } catch (err: any) {
+      setLoadError(t('common.loadError'));
       showToast(err.message || 'Failed to load pantry items', 'error');
     } finally {
       setLoading(false);
     }
-  }, [activeProfile?.id]);
+  }, [activeProfile?.id, showToast, t]);
 
   useEffect(() => {
     loadItems();
   }, [loadItems]);
+
+  useEffect(() => {
+    if (!showAddModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAddModal(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [showAddModal]);
 
   // ── Derived KPIs ──
   const kpis = useMemo(() => {
@@ -358,12 +380,12 @@ export function PantryPage() {
   // ── Export Shopping List ──
   const handleExportShopping = () => {
     const lines = shoppingList.map(
-      (i) => `${i.emoji} ${i.name}${i.brand ? ` (${i.brand})` : ''} — ${i.quantity_unit}`
+      (i) => `${i.emoji} ${i.name}${i.brand ? ` (${i.brand})` : ''} - ${i.quantity_unit}`
     );
     const text = lines.join('\n');
     navigator.clipboard.writeText(text).then(() => {
       showToast(
-        language === 'id' ? '✅ Daftar belanja disalin ke clipboard!' : '✅ Shopping list copied!',
+        language === 'id' ? 'Daftar belanja disalin ke clipboard.' : 'Shopping list copied.',
         'success'
       );
     });
@@ -390,94 +412,100 @@ export function PantryPage() {
 
   return (
     <div className="pantry-page">
-      {/* ── Header ── */}
-      <div className="pantry-header">
+      {/* Header */}
+      <header className="pantry-header">
         <div className="pantry-header-left">
-          <h1 className="pantry-title">
-            🧊 {t('pantry.title')}
-          </h1>
+          <h1 className="pantry-title">{t('pantry.title')}</h1>
           <p className="pantry-subtitle">{t('pantry.subtitle')}</p>
         </div>
         <div className="pantry-header-actions">
           <button
-            className="btn btn-ghost btn-sm"
+            type="button"
+            className="btn btn-secondary btn-sm"
             onClick={() => setShowRecipes(!showRecipes)}
             title={t('pantry.recipeIdeas')}
           >
-            🍳 {t('pantry.recipeIdeas')}
+            {t('pantry.recipeIdeas')}
           </button>
-          <button className="btn btn-primary btn-sm" onClick={openAddModal}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={openAddModal}>
             + {t('pantry.addItem')}
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* ── Recipe Suggestions Banner ── */}
+      {loadError && (
+        <div className="sm-error-banner" role="alert">
+          <span>{loadError}</span>
+          <button type="button" className="btn-secondary btn-sm" onClick={loadItems}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
+
+      {/* Recipe Suggestions Banner */}
       {showRecipes && recipes.length > 0 && (
         <div className="pantry-recipes-banner">
           <div className="recipes-banner-title">
-            💡 {t('pantry.recipeSuggestions')}
+            {t('pantry.recipeSuggestions')}
           </div>
           <div className="recipes-list">
             {recipes.map((r, i) => (
               <span key={i} className="recipe-chip">
-                {r.emoji} {r.recipe}
+                {r.recipe}
               </span>
             ))}
           </div>
-          <button className="recipes-close" onClick={() => setShowRecipes(false)}>×</button>
+          <button type="button" className="recipes-close" aria-label="Close recipe suggestions" onClick={() => setShowRecipes(false)}>
+            <CloseIcon size={15} />
+          </button>
         </div>
       )}
 
-      {/* ── KPI Cards ── */}
+      {/* KPI Cards */}
       <div className="pantry-kpi-grid">
         <div className="pantry-kpi-card">
-          <span className="pantry-kpi-icon">📦</span>
           <div>
-            <div className="pantry-kpi-val">{kpis.total}</div>
+            <div className="pantry-kpi-val tabular-nums">{kpis.total}</div>
             <div className="pantry-kpi-label">{t('pantry.totalItems')}</div>
           </div>
         </div>
         <div className="pantry-kpi-card pantry-kpi-fresh">
-          <span className="pantry-kpi-icon">🟢</span>
           <div>
-            <div className="pantry-kpi-val">{kpis.fresh}</div>
+            <div className="pantry-kpi-val tabular-nums">{kpis.fresh}</div>
             <div className="pantry-kpi-label">{t('pantry.freshItems')}</div>
           </div>
         </div>
         <div className="pantry-kpi-card pantry-kpi-warning">
-          <span className="pantry-kpi-icon">🟡</span>
           <div>
-            <div className="pantry-kpi-val">{kpis.warning}</div>
+            <div className="pantry-kpi-val tabular-nums">{kpis.warning}</div>
             <div className="pantry-kpi-label">{t('pantry.warnItems')}</div>
           </div>
         </div>
         <div className="pantry-kpi-card pantry-kpi-critical">
-          <span className="pantry-kpi-icon">🔴</span>
           <div>
-            <div className="pantry-kpi-val">{kpis.critical + kpis.expired}</div>
+            <div className="pantry-kpi-val tabular-nums">{kpis.critical + kpis.expired}</div>
             <div className="pantry-kpi-label">{t('pantry.criticalItems')}</div>
           </div>
         </div>
-        <div
+        <button
+          type="button"
           className="pantry-kpi-card pantry-kpi-shopping"
           onClick={() => setView('shopping')}
-          style={{ cursor: 'pointer' }}
         >
-          <span className="pantry-kpi-icon">🛒</span>
           <div>
-            <div className="pantry-kpi-val">{kpis.shoppingCount}</div>
+            <div className="pantry-kpi-val tabular-nums">{kpis.shoppingCount}</div>
             <div className="pantry-kpi-label">{t('pantry.needRestock')}</div>
           </div>
-        </div>
+        </button>
       </div>
 
-      {/* ── Toolbar ── */}
+      {/* Toolbar */}
       <div className="pantry-toolbar">
         <div className="pantry-search-wrap">
-          <span className="pantry-search-icon">🔍</span>
+          <span className="pantry-search-icon" aria-hidden="true"><SearchIcon size={15} /></span>
           <input
             type="text"
+            aria-label={t('pantry.searchPlaceholder')}
             className="pantry-search"
             placeholder={t('pantry.searchPlaceholder')}
             value={searchQuery}
@@ -486,6 +514,7 @@ export function PantryPage() {
         </div>
 
         <select
+          aria-label={t('pantry.category')}
           className="pantry-filter-select"
           value={filterCategory}
           onChange={(e) => setFilterCategory(e.target.value)}
@@ -493,12 +522,13 @@ export function PantryPage() {
           <option value="all">{t('pantry.allCategories')}</option>
           {PANTRY_CATEGORIES.map((c) => (
             <option key={c} value={c}>
-              {CATEGORY_EMOJIS[c]} {c}
+              {c}
             </option>
           ))}
         </select>
 
         <select
+          aria-label={t('pantry.storageLocation')}
           className="pantry-filter-select"
           value={filterLocation}
           onChange={(e) => setFilterLocation(e.target.value)}
@@ -506,59 +536,72 @@ export function PantryPage() {
           <option value="all">{t('pantry.allLocations')}</option>
           {STORAGE_LOCATIONS.map((l) => (
             <option key={l} value={l}>
-              {STORAGE_ICONS[l]} {l}
+              {l}
             </option>
           ))}
         </select>
 
         <select
+          aria-label={t('pantry.freshness')}
           className="pantry-filter-select"
           value={filterFreshness}
           onChange={(e) => setFilterFreshness(e.target.value)}
         >
           <option value="all">{t('pantry.allFreshness')}</option>
-          <option value="ok">🟢 {language === 'id' ? 'Masih Baik' : 'Still Good'}</option>
-          <option value="critical">🔴 {language === 'id' ? 'Hampir Kadaluarsa' : 'Critical'}</option>
-          <option value="empty">⬜ {language === 'id' ? 'Habis' : 'Empty'}</option>
+          <option value="ok">{language === 'id' ? 'Masih Baik' : 'Still Good'}</option>
+          <option value="critical">{language === 'id' ? 'Hampir Kadaluarsa' : 'Critical'}</option>
+          <option value="empty">{language === 'id' ? 'Habis' : 'Empty'}</option>
         </select>
 
-        <div className="pantry-view-toggle">
+        <div className="pantry-view-toggle" role="group" aria-label="Pantry view mode">
           <button
+            type="button"
             className={`pantry-view-btn ${view === 'grid' ? 'active' : ''}`}
             onClick={() => setView('grid')}
+            aria-label="Grid View"
             title="Grid View"
-          >⊞</button>
+          >
+            <MenuGridIcon size={15} />
+          </button>
           <button
+            type="button"
             className={`pantry-view-btn ${view === 'list' ? 'active' : ''}`}
             onClick={() => setView('list')}
+            aria-label="List View"
             title="List View"
-          >☰</button>
+          >
+            <ListChecksIcon size={15} />
+          </button>
           <button
+            type="button"
             className={`pantry-view-btn ${view === 'shopping' ? 'active' : ''}`}
             onClick={() => setView('shopping')}
+            aria-label="Shopping List"
             title="Shopping List"
-          >🛒</button>
+          >
+            <PackageIcon size={15} />
+          </button>
         </div>
       </div>
 
-      {/* ── Content ── */}
+      {/* Content */}
       {loading ? (
         <div className="pantry-loading">
           <div className="spinner" />
           <p>{t('common.loading')}</p>
         </div>
       ) : view === 'shopping' ? (
-        /* ── Shopping List View ── */
+        /* Shopping List View */
         <div className="pantry-shopping-view">
           <div className="shopping-list-header">
-            <h2>🛒 {t('pantry.shoppingList')}</h2>
-            <button className="btn btn-ghost btn-sm" onClick={handleExportShopping}>
-              📋 {t('pantry.copyList')}
+            <h2>{t('pantry.shoppingList')}</h2>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportShopping}>
+              <CopyIcon size={14} />
+              <span>{t('pantry.copyList')}</span>
             </button>
           </div>
           {shoppingList.length === 0 ? (
             <div className="pantry-empty">
-              <span className="pantry-empty-icon">🎉</span>
               <p>{t('pantry.shoppingListEmpty')}</p>
             </div>
           ) : (
@@ -571,13 +614,13 @@ export function PantryPage() {
                     {item.brand && <span className="shopping-item-brand">{item.brand}</span>}
                     <span className="shopping-item-unit">{item.quantity_unit}</span>
                   </div>
-                  <div className="shopping-item-reason">
+                  <div className="shopping-item-reason tabular-nums">
                     {item.quantity_fraction === 'empty'
-                      ? (language === 'id' ? '⬜ Habis' : '⬜ Empty')
-                      : `⚠️ ${getConsumptionPct(item)}% ${language === 'id' ? 'tersisa' : 'left'}`}
+                      ? (language === 'id' ? 'Habis' : 'Empty')
+                      : `${getConsumptionPct(item)}% ${language === 'id' ? 'tersisa' : 'left'}`}
                   </div>
                   <span className="shopping-item-location">
-                    {STORAGE_ICONS[item.storage_location]} {item.storage_location}
+                    {item.storage_location}
                   </span>
                 </div>
               ))}
@@ -585,7 +628,7 @@ export function PantryPage() {
           )}
         </div>
       ) : view === 'list' ? (
-        /* ── List View (grouped by location) ── */
+        /* List View (grouped by location) */
         <div className="pantry-list-view">
           {STORAGE_LOCATIONS.map((loc) => {
             const locItems = filtered.filter((i) => i.storage_location === loc);
@@ -593,8 +636,8 @@ export function PantryPage() {
             return (
               <div key={loc} className="pantry-location-group">
                 <div className="pantry-location-header">
-                  {STORAGE_ICONS[loc]} {loc}
-                  <span className="location-count">{locItems.length}</span>
+                  <span>{loc}</span>
+                  <span className="location-count tabular-nums">{locItems.length}</span>
                 </div>
                 <table className="pantry-table">
                   <thead>
@@ -621,7 +664,7 @@ export function PantryPage() {
                           <td><span className="category-badge">{item.category}</span></td>
                           <td>
                             <div className="row-qty-wrap">
-                              <span className="row-qty-val">
+                              <span className="row-qty-val tabular-nums">
                                 {item.quantity_remaining} {item.quantity_unit}
                               </span>
                               <div className="row-qty-bar">
@@ -635,10 +678,10 @@ export function PantryPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="row-date">{item.purchase_date}</td>
+                          <td className="row-date tabular-nums">{item.purchase_date}</td>
                           <td>
                             <span
-                              className="freshness-badge"
+                              className="freshness-badge tabular-nums"
                               style={{ background: `${freshnessColor[freshness]}22`, color: freshnessColor[freshness] }}
                             >
                               {freshnessLabel[freshness]}
@@ -646,8 +689,8 @@ export function PantryPage() {
                             </span>
                           </td>
                           <td className="row-actions">
-                            <button className="btn-icon" onClick={() => openEditModal(item)} title="Edit">✏️</button>
-                            <button className="btn-icon btn-icon-danger" onClick={() => handleDelete(item)} title="Delete">🗑️</button>
+                            <button type="button" className="btn-icon" onClick={() => openEditModal(item)} aria-label={`Edit ${item.name}`} title="Edit"><EditIcon size={14} /></button>
+                            <button type="button" className="btn-icon btn-icon-danger" onClick={() => handleDelete(item)} aria-label={`Delete ${item.name}`} title="Delete"><TrashIcon size={14} /></button>
                           </td>
                         </tr>
                       );
@@ -659,19 +702,17 @@ export function PantryPage() {
           })}
           {filtered.length === 0 && (
             <div className="pantry-empty">
-              <span className="pantry-empty-icon">🔍</span>
               <p>{t('common.noData')}</p>
             </div>
           )}
         </div>
       ) : (
-        /* ── Grid View ── */
+        /* Grid View */
         <div className="pantry-grid">
           {filtered.length === 0 && !loading && (
             <div className="pantry-empty pantry-empty-grid">
-              <span className="pantry-empty-icon">🧊</span>
               <p>{t('pantry.emptyState')}</p>
-              <button className="btn btn-primary" onClick={openAddModal}>
+              <button type="button" className="btn btn-primary" onClick={openAddModal}>
                 + {t('pantry.addFirstItem')}
               </button>
             </div>
@@ -690,12 +731,12 @@ export function PantryPage() {
                 <div className="pantry-card-header">
                   <div className="pantry-card-emoji">{item.emoji}</div>
                   <div className="pantry-card-title-wrap">
-                    <h3 className="pantry-card-name">{item.name}</h3>
+                    <h2 className="pantry-card-name">{item.name}</h2>
                     {item.brand && <span className="pantry-card-brand">{item.brand}</span>}
                   </div>
                   <div className="pantry-card-actions">
-                    <button className="btn-icon" onClick={() => openEditModal(item)}>✏️</button>
-                    <button className="btn-icon btn-icon-danger" onClick={() => handleDelete(item)}>🗑️</button>
+                    <button type="button" className="btn-icon" onClick={() => openEditModal(item)} aria-label={`Edit ${item.name}`}><EditIcon size={14} /></button>
+                    <button type="button" className="btn-icon btn-icon-danger" onClick={() => handleDelete(item)} aria-label={`Delete ${item.name}`}><TrashIcon size={14} /></button>
                   </div>
                 </div>
 

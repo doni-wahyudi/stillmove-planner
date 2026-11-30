@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dataService from '@/services/DataService';
 import { useProfile } from '@/contexts/ProfileContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/components/Toast/Toast';
+import {
+  PenToolIcon,
+  TargetIcon,
+  KanbanIcon,
+  CloseIcon,
+  LinkIcon,
+  ResetIcon,
+} from '@/components/Icons/Icons';
 import '../PlannerPages.css';
 
 type CanvasMode = 'draw' | 'mindmap' | 'flowchart';
@@ -82,7 +91,9 @@ const uid = () => `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
 export function CanvasPage() {
   const { activeProfile } = useProfile();
+  const { t } = useLanguage();
   const { showToast } = useToast();
+  const [loadError, setLoadError] = useState('');
 
   // Documents state
   const [docs, setDocs] = useState<CanvasDocument[]>([]);
@@ -202,6 +213,7 @@ export function CanvasPage() {
   const loadDocuments = useCallback(async () => {
     if (!activeProfile) return;
     setLoading(true);
+    setLoadError('');
     try {
       const data = await dataService.getCanvasDocuments();
       setDocs(data || []);
@@ -210,11 +222,12 @@ export function CanvasPage() {
       }
     } catch (error) {
       console.error('Failed to load canvas documents:', error);
-      showToast('Failed to load canvas documents', 'error');
+      setLoadError(t('common.loadError'));
+      showToast(t('common.loadError'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [activeProfile, showToast]);
+  }, [activeProfile, showToast, t]);
 
   useEffect(() => {
     loadDocuments();
@@ -720,12 +733,13 @@ export function CanvasPage() {
       {/* Header */}
       <header className="planner-header canvas-header">
         <div className="canvas-header__left">
-          <h2>Canvas Studio</h2>
-          <p>Freehand sketching, mindmapping, and flowchart workflow diagrams.</p>
+          <h1>{t('canvas.title')}</h1>
+          <p>{t('canvas.subtitle')}</p>
         </div>
 
         <div className="canvas-header__center">
           <input
+            aria-label="Canvas document title"
             className="canvas-title-input"
             value={docTitle}
             onChange={(e) => {
@@ -736,19 +750,28 @@ export function CanvasPage() {
             placeholder="Canvas title..."
           />
           <span className={`canvas-save-badge badge-${saveStatus}`}>
-            {saveStatus === 'saved' ? '✓ Saved' : saveStatus === 'saving' ? '⟳ Saving...' : '● Unsaved'}
+            {saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving...' : 'Unsaved'}
           </span>
         </div>
 
         <div className="canvas-header__actions">
-          <button className="btn-secondary" onClick={handleDuplicateDocument} title="Duplicate current canvas">
+          <button type="button" className="btn-secondary" onClick={handleDuplicateDocument} title="Duplicate current canvas">
             Duplicate
           </button>
-          <button className="btn-primary" onClick={saveDocument} disabled={!currentDocId}>
-            Save
+          <button type="button" className="btn-primary" onClick={saveDocument} disabled={!currentDocId}>
+            {t('common.save')}
           </button>
         </div>
       </header>
+
+      {loadError && (
+        <div className="sm-error-banner" role="alert">
+          <span>{loadError}</span>
+          <button type="button" className="btn-secondary btn-sm" onClick={loadDocuments}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
 
       {/* Main Studio Shell */}
       <div className="canvas-shell">
@@ -758,6 +781,7 @@ export function CanvasPage() {
             <div className="canvas-mode-tabs">
               {(['all', 'draw', 'mindmap', 'flowchart'] as const).map((m) => (
                 <button
+                  type="button"
                   key={m}
                   className={`mode-filter-tab ${sidebarModeFilter === m ? 'active' : ''}`}
                   onClick={() => setSidebarModeFilter(m)}
@@ -769,6 +793,7 @@ export function CanvasPage() {
 
             <div className="canvas-create-actions">
               <button
+                type="button"
                 className="btn-primary btn-sm"
                 onClick={() => handleCreateDocument(sidebarModeFilter === 'all' ? 'draw' : sidebarModeFilter)}
                 title="Create new canvas document"
@@ -781,9 +806,10 @@ export function CanvasPage() {
           <div className="canvas-search-wrap">
             <input
               type="text"
+              aria-label="Search documents"
               value={searchDocQuery}
               onChange={(e) => setSearchDocQuery(e.target.value)}
-              placeholder="🔍 Search documents..."
+              placeholder="Search documents..."
             />
           </div>
 
@@ -798,25 +824,35 @@ export function CanvasPage() {
                 return (
                   <div
                     key={d.id}
+                    role="button"
+                    tabIndex={0}
                     className={`canvas-doc-item ${d.id === currentDocId ? 'active' : ''}`}
                     onClick={() => setCurrentDocId(d.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setCurrentDocId(d.id);
+                      }
+                    }}
                   >
-                    <div className="doc-item-icon">
-                      {docMode === 'draw' ? '✏️' : docMode === 'mindmap' ? '🧠' : '📊'}
+                    <div className="doc-item-icon" aria-hidden="true">
+                      {docMode === 'draw' ? <PenToolIcon size={15} /> : docMode === 'mindmap' ? <TargetIcon size={15} /> : <KanbanIcon size={15} />}
                     </div>
                     <div className="doc-item-info">
                       <strong className="doc-item-title">{d.title}</strong>
                       <small className="doc-item-meta">{docMode.toUpperCase()}</small>
                     </div>
                     <button
+                      type="button"
                       className="doc-delete-btn"
+                      aria-label={`Delete document ${d.title}`}
                       title="Delete document"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleDeleteDocument(d.id);
                       }}
                     >
-                      ×
+                      <CloseIcon size={14} />
                     </button>
                   </div>
                 );
@@ -826,13 +862,14 @@ export function CanvasPage() {
         </aside>
 
         {/* Right Area: Studio Workspace */}
-        <main className="canvas-workspace-card">
+        <section className="canvas-workspace-card" aria-label="Canvas workspace">
           {/* Top Mode and Tool Bar */}
           <div className="canvas-toolbar">
             {/* Mode Switcher */}
             <div className="tool-group mode-toggle-group">
               {(['draw', 'mindmap', 'flowchart'] as const).map((item) => (
                 <button
+                  type="button"
                   key={item}
                   className={`tool-btn ${mode === item ? 'active' : ''}`}
                   onClick={() => {
@@ -840,7 +877,7 @@ export function CanvasPage() {
                     setSaveStatus('unsaved');
                   }}
                 >
-                  {item === 'draw' ? '✏️ Draw' : item === 'mindmap' ? '🧠 Mindmap' : '📊 Flowchart'}
+                  {item === 'draw' ? 'Draw' : item === 'mindmap' ? 'Mindmap' : 'Flowchart'}
                 </button>
               ))}
             </div>
@@ -851,31 +888,36 @@ export function CanvasPage() {
             {mode === 'draw' && (
               <div className="tool-group draw-tools-group">
                 <button
+                  type="button"
                   className={`tool-btn ${drawTool === 'pen' ? 'active' : ''}`}
                   onClick={() => setDrawTool('pen')}
                   title="Pen tool"
                 >
-                  ✏️ Pen
+                  Pen
                 </button>
                 <button
+                  type="button"
                   className={`tool-btn ${drawTool === 'highlighter' ? 'active' : ''}`}
                   onClick={() => setDrawTool('highlighter')}
                   title="Highlighter tool"
                 >
-                  🖍️ Highlighter
+                  Highlighter
                 </button>
                 <button
+                  type="button"
                   className={`tool-btn ${drawTool === 'eraser' ? 'active' : ''}`}
                   onClick={() => setDrawTool('eraser')}
                   title="Eraser tool"
                 >
-                  🧹 Eraser
+                  Eraser
                 </button>
 
                 <div className="color-presets-row">
                   {COLOR_PRESETS.map((c) => (
                     <button
+                      type="button"
                       key={c}
+                      aria-label={`Select color ${c}`}
                       className={`color-swatch-btn ${drawColor === c ? 'selected' : ''}`}
                       style={{ backgroundColor: c }}
                       onClick={() => setDrawColor(c)}
@@ -883,6 +925,7 @@ export function CanvasPage() {
                   ))}
                   <input
                     type="color"
+                    aria-label="Custom stroke color"
                     className="custom-color-input"
                     value={drawColor}
                     onChange={(e) => setDrawColor(e.target.value)}
@@ -891,8 +934,9 @@ export function CanvasPage() {
                 </div>
 
                 <div className="stroke-width-wrap">
-                  <label>Width: {strokeWidth}px</label>
+                  <label htmlFor="canvas-stroke-width">Width: {strokeWidth}px</label>
                   <input
+                    id="canvas-stroke-width"
                     type="range"
                     min="1"
                     max="24"
@@ -939,10 +983,12 @@ export function CanvasPage() {
                 {selectedFlowNodeId && (
                   <>
                     <button
+                      type="button"
                       className={`btn-secondary btn-sm ${linkingSourceId ? 'active' : ''}`}
                       onClick={() => handleStartLink(selectedFlowNodeId)}
                     >
-                      🔗 Link Arrow
+                      <LinkIcon size={13} />
+                      <span>Link Arrow</span>
                     </button>
                     <button
                       className="planner-danger btn-sm"
@@ -960,20 +1006,23 @@ export function CanvasPage() {
             {/* Undo, Redo, Zoom, Export Actions */}
             <div className="tool-group history-export-group">
               <button
+                type="button"
                 className="tool-btn"
                 onClick={handleUndo}
                 disabled={historyRef.current.past.length === 0}
                 title="Undo (Ctrl+Z)"
               >
-                ↩ Undo
+                <ResetIcon size={14} />
+                <span>Undo</span>
               </button>
               <button
+                type="button"
                 className="tool-btn"
                 onClick={handleRedo}
                 disabled={historyRef.current.future.length === 0}
                 title="Redo (Ctrl+Y)"
               >
-                ↪ Redo
+                <span>Redo</span>
               </button>
 
               <div className="zoom-controls">
@@ -1322,7 +1371,7 @@ export function CanvasPage() {
               </div>
             )}
           </div>
-        </main>
+        </section>
       </div>
     </div>
   );

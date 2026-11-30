@@ -2761,7 +2761,7 @@ select:focus-visible,
 }
 
 .action-plan-table td:empty::before {
-    content: '—';
+    content: '-';
     color: #cbd5e0;
     font-style: italic;
 }

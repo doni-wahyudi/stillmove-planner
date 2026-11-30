@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { CloseIcon } from '@/components/Icons/Icons';
 import './Modal.css';
 
 interface ModalProps {
@@ -20,13 +21,20 @@ export function Modal({
 }: ModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  // Close on Escape key
   useEffect(() => {
     if (!isOpen) return;
 
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    requestAnimationFrame(() => {
+      contentRef.current?.focus();
+    });
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+      }
     };
 
     document.addEventListener('keydown', handleKeyDown);
@@ -35,10 +43,10 @@ export function Modal({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
+      previousFocusRef.current?.focus?.();
     };
   }, [isOpen, onClose]);
 
-  // Close on overlay click
   const handleOverlayClick = (e: React.MouseEvent) => {
     if (e.target === overlayRef.current) {
       onClose();
@@ -54,19 +62,24 @@ export function Modal({
       onClick={handleOverlayClick}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={title || 'Dialog'}
     >
-      <div className={`modal-content modal-content--${size}`} ref={contentRef}>
+      <div
+        className={`modal-content modal-content--${size}`}
+        ref={contentRef}
+        tabIndex={-1}
+      >
         {(title || showCloseButton) && (
           <div className="modal-header">
             {title && <h2 className="modal-title">{title}</h2>}
             {showCloseButton && (
               <button
+                type="button"
                 className="modal-close"
                 onClick={onClose}
                 aria-label="Close modal"
               >
-                ×
+                <CloseIcon size={18} />
               </button>
             )}
           </div>

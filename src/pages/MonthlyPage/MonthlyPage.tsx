@@ -3,6 +3,14 @@ import dataService from '@/services/DataService';
 import { useProfile } from '@/contexts/ProfileContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/components/Toast/Toast';
+import {
+  CalendarWeekIcon,
+  TimerIcon,
+  CheckCircleIcon,
+  TargetIcon,
+  CalendarEventIcon,
+  CloseIcon,
+} from '@/components/Icons/Icons';
 import '../PlannerPages.css';
 
 type ChecklistItem = { text: string; completed: boolean };
@@ -105,6 +113,7 @@ export function MonthlyPage() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [draggedItem, setDraggedItem] = useState<{ id: string; type: 'event' | 'block' } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   // Multi-day selection state
@@ -148,7 +157,7 @@ export function MonthlyPage() {
   const monthEnd = new Date(year, monthIndex + 1, 0);
   const startDateStr = toDateKey(monthStart);
   const endDateStr = toDateKey(monthEnd);
-  const monthLabel = monthStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const monthLabel = monthStart.toLocaleDateString(language === 'id' ? 'id-ID' : 'en-US', { month: 'long', year: 'numeric' });
 
   // Compute full 35 or 42 grid cells including adjacent-month dates
   const calendarWeeks = useMemo(() => {
@@ -222,6 +231,7 @@ export function MonthlyPage() {
     if (!activeProfile) return;
 
     setIsLoading(true);
+    setLoadError('');
     try {
       const [
         monthly,
@@ -263,15 +273,25 @@ export function MonthlyPage() {
       }
     } catch (error) {
       console.error('Failed to load monthly view:', error);
-      showToast('Failed to load monthly planner', 'error');
+      setLoadError(t('common.loadError'));
+      showToast(t('common.loadError'), 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [activeProfile, calendarEndDate, calendarStartDate, monthIndex, showToast, year]);
+  }, [activeProfile, calendarEndDate, calendarStartDate, monthIndex, showToast, t, year]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!showEventModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowEventModal(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [showEventModal]);
 
   // Save notes on blur
   const saveMonthly = async (nextNotes = notes, nextChecklist = checklist) => {
@@ -584,11 +604,12 @@ export function MonthlyPage() {
       {/* View Header */}
       <header className="planner-header">
         <div>
-          <h2>{t('monthly.title')}</h2>
-          <p>{monthLabel}</p>
+          <h1>{t('monthly.title')}</h1>
+          <p>{monthLabel} - {t('monthly.subtitle')}</p>
         </div>
         <div className="planner-header-actions">
           <button
+            type="button"
             className="btn-secondary"
             onClick={() => {
               const prev = new Date(year, monthIndex - 1, 1);
@@ -596,9 +617,10 @@ export function MonthlyPage() {
               setMonthIndex(prev.getMonth());
             }}
           >
-            {t('weekly.prevWeek')}
+            {t('monthly.prevMonth')}
           </button>
           <button
+            type="button"
             className="btn-secondary"
             onClick={() => {
               const now = new Date();
@@ -609,6 +631,7 @@ export function MonthlyPage() {
             {t('habits.jumpToday')}
           </button>
           <button
+            type="button"
             className="btn-secondary"
             onClick={() => {
               const next = new Date(year, monthIndex + 1, 1);
@@ -616,53 +639,62 @@ export function MonthlyPage() {
               setMonthIndex(next.getMonth());
             }}
           >
-            {t('weekly.nextWeek')}
+            {t('monthly.nextMonth')}
           </button>
         </div>
       </header>
+
+      {loadError && (
+        <div className="sm-error-banner" role="alert">
+          <span>{loadError}</span>
+          <button type="button" className="btn-secondary btn-sm" onClick={loadData}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
 
       {/* Monthly Summary Dashboard */}
       <section className="monthly-summary-dashboard" aria-label="Monthly summary">
         <div className="monthly-summary-cards">
           <div className="monthly-summary-card">
-            <div className="summary-icon">📅</div>
+            <div className="summary-icon"><CalendarWeekIcon size={18} /></div>
             <div className="summary-content">
-              <span className="summary-value">{totalTimeBlocks}</span>
+              <span className="summary-value tabular-nums">{totalTimeBlocks}</span>
               <span className="summary-label">Time Blocks</span>
             </div>
           </div>
           <div className="monthly-summary-card">
-            <div className="summary-icon">⏱️</div>
+            <div className="summary-icon"><TimerIcon size={18} /></div>
             <div className="summary-content">
-              <span className="summary-value">{scheduledHours}h</span>
+              <span className="summary-value tabular-nums">{scheduledHours}h</span>
               <span className="summary-label">Scheduled</span>
             </div>
           </div>
           <div className="monthly-summary-card">
-            <div className="summary-icon">✅</div>
+            <div className="summary-icon"><CheckCircleIcon size={18} /></div>
             <div className="summary-content">
-              <span className="summary-value">{checklistPercent}%</span>
+              <span className="summary-value tabular-nums">{checklistPercent}%</span>
               <span className="summary-label">Checklist Done</span>
             </div>
           </div>
           <div className="monthly-summary-card">
-            <div className="summary-icon">🎯</div>
+            <div className="summary-icon"><TargetIcon size={18} /></div>
             <div className="summary-content">
-              <span className="summary-value">{actionPlanProgress}%</span>
+              <span className="summary-value tabular-nums">{actionPlanProgress}%</span>
               <span className="summary-label">Action Plans</span>
             </div>
           </div>
           <div className="monthly-summary-card">
-            <div className="summary-icon">🔥</div>
+            <div className="summary-icon"><CheckCircleIcon size={18} /></div>
             <div className="summary-content">
-              <span className="summary-value">{habitsRate}%</span>
+              <span className="summary-value tabular-nums">{habitsRate}%</span>
               <span className="summary-label">Habits Rate</span>
             </div>
           </div>
           <div className="monthly-summary-card">
-            <div className="summary-icon">🏆</div>
+            <div className="summary-icon"><CalendarEventIcon size={18} /></div>
             <div className="summary-content">
-              <span className="summary-value">{annualGoals.length}</span>
+              <span className="summary-value tabular-nums">{annualGoals.length}</span>
               <span className="summary-label">Goal Deadlines</span>
             </div>
           </div>
@@ -764,7 +796,7 @@ export function MonthlyPage() {
                               className="deadline-badge"
                               title={`Goal deadline: ${dayDeadlines.map((d) => d.title).join(', ')}`}
                             >
-                              🎯
+                              <TargetIcon size={12} />
                             </span>
                           )}
                           {habitInfo && habitInfo.completed > 0 && (
@@ -822,10 +854,10 @@ export function MonthlyPage() {
           </div>
 
           <div className="calendar-legend">
-            <span className="legend-item"><span className="legend-dot" style={{ background: '#2563eb' }} /> Time Block</span>
+            <span className="legend-item"><span className="legend-dot" style={{ background: 'var(--accent-primary)' }} /> Time Block</span>
             <span className="legend-item"><span className="legend-dot" style={{ background: '#8b5cf6' }} /> Calendar Event</span>
-            <span className="legend-item">🎯 Goal Deadline</span>
-            <span className="legend-item"><span className="legend-dot" style={{ background: '#10b981' }} /> Habits Completed</span>
+            <span className="legend-item"><TargetIcon size={13} /> Goal Deadline</span>
+            <span className="legend-item"><span className="legend-dot" style={{ background: 'var(--status-success)' }} /> Habits Completed</span>
           </div>
         </section>
 
@@ -922,8 +954,8 @@ export function MonthlyPage() {
               <div key={plan.id} className="action-plan-card">
                 <div className="action-plan-card-header">
                   <strong>{plan.goal}</strong>
-                  <button className="planner-danger" onClick={() => handleDeleteActionPlan(plan.id!)}>
-                    ×
+                  <button type="button" className="planner-danger" aria-label={`Delete action plan ${plan.goal}`} onClick={() => handleDeleteActionPlan(plan.id!)}>
+                    <CloseIcon size={14} />
                   </button>
                 </div>
                 <div className="action-plan-slider-row">
@@ -995,14 +1027,16 @@ export function MonthlyPage() {
                     </strong>
                   </label>
                   <button
+                    type="button"
                     className="planner-danger"
+                    aria-label={`Delete checklist item ${item.text}`}
                     onClick={() => {
                       const next = checklist.filter((_, i) => i !== index);
                       setChecklist(next);
                       saveMonthly(notes, next);
                     }}
                   >
-                    ×
+                    <CloseIcon size={14} />
                   </button>
                 </div>
               ))
@@ -1040,12 +1074,12 @@ export function MonthlyPage() {
 
       {/* Event Create / Edit Modal */}
       {showEventModal && (
-        <div className="planner-modal-backdrop" onMouseDown={() => setShowEventModal(false)}>
+        <div className="planner-modal-backdrop" onMouseDown={() => setShowEventModal(false)} role="dialog" aria-modal="true" aria-label={modalMode === 'create' ? 'Add Event' : 'Edit Event'}>
           <div className="planner-modal monthly-event-modal" onMouseDown={(e) => e.stopPropagation()}>
             <div className="monthly-event-modal__header">
               <h3>{modalMode === 'create' ? 'Add Event' : 'Edit Event'}</h3>
               {modalMode === 'edit' && (
-                <button className="planner-danger" onClick={handleDeleteModalItem}>
+                <button type="button" className="planner-danger" onClick={handleDeleteModalItem}>
                   Delete
                 </button>
               )}
@@ -1059,14 +1093,16 @@ export function MonthlyPage() {
                   className={`modal-type-btn ${selectedEventType === 'time-block' ? 'active' : ''}`}
                   onClick={() => setSelectedEventType('time-block')}
                 >
-                  ⏰ Scheduled Time Block
+                  <TimerIcon size={14} />
+                  <span>Scheduled Time Block</span>
                 </button>
                 <button
                   type="button"
                   className={`modal-type-btn ${selectedEventType === 'calendar-event' ? 'active' : ''}`}
                   onClick={() => setSelectedEventType('calendar-event')}
                 >
-                  📅 All-Day / Range Event
+                  <CalendarEventIcon size={14} />
+                  <span>All-Day / Range Event</span>
                 </button>
               </div>
             )}

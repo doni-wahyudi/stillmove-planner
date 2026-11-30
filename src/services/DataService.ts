@@ -638,16 +638,20 @@ class DataService {
 
   public async getDailyHabits(): Promise<any[]> {
     try {
+      const activeProfileId = this.getActiveProfileId();
       if (this.cacheEnabled) {
         const cached = await cacheService.getAll(STORES.habits);
-        if (cached && cached.length > 0) {
+        const scoped = activeProfileId
+          ? cached.filter((item) => item.profile_id === activeProfileId)
+          : cached;
+        if (scoped && scoped.length > 0) {
           if (cacheService.online) {
             this.syncInBackground(STORES.habits, async () => {
               const { data } = await this.supabase.from('daily_habits').select('*').order('order_index');
               return data || [];
             });
           }
-          return cached.sort((a, b) => (a.order_index || 0) - (b.order_index || 0));
+          return scoped.sort((a, b) => (a.order_index || 0) - (b.order_index || 0));
         }
       }
 
@@ -657,7 +661,7 @@ class DataService {
         .order('order_index');
 
       if (error) throw error;
-      if (this.cacheEnabled && data) await cacheService.putAll(STORES.habits, data);
+      if (this.cacheEnabled && data && data.length > 0) await cacheService.putAll(STORES.habits, data);
       return data || [];
     } catch (error) {
       this.handleError(error, 'getDailyHabits');
@@ -757,34 +761,38 @@ class DataService {
 
   public async getDailyHabitCompletions(startDate: string, endDate: string): Promise<any[]> {
     try {
-      if (this.cacheEnabled) {
-        const cached = await cacheService.getAll(STORES.habitLogs);
-        const filtered = cached.filter((log) => log.date >= startDate && log.date <= endDate);
-        if (filtered.length > 0) {
-          if (cacheService.online) {
-            this.syncInBackground(STORES.habitLogs, async () => {
-              const { data } = await this.supabase
-                .from('daily_habit_completions')
-                .select('*')
-                .gte('date', startDate)
-                .lte('date', endDate);
-              return data || [];
-            });
-          }
-          return filtered;
+      const activeProfileId = this.getActiveProfileId();
+
+      if (cacheService.online) {
+        const { data, error } = await this.supabase
+          .from('daily_habit_completions')
+          .select('*')
+          .gte('date', startDate)
+          .lte('date', endDate)
+          .order('date');
+
+        if (error) throw error;
+        if (this.cacheEnabled && data) {
+          // Purge any stale temp_log_ ghost records so offline cache stays clean
+          const cached = await cacheService.getAll(STORES.habitLogs);
+          const staleTemp = cached.filter((l) => typeof l.id === 'string' && l.id.startsWith('temp_log_'));
+          await Promise.all(staleTemp.map((l) => cacheService.delete(STORES.habitLogs, l.id)));
+          if (data.length > 0) await cacheService.putAll(STORES.habitLogs, data);
         }
+        return data || [];
       }
 
-      const { data, error } = await this.supabase
-        .from('daily_habit_completions')
-        .select('*')
-        .gte('date', startDate)
-        .lte('date', endDate)
-        .order('date');
+      if (this.cacheEnabled) {
+        const cached = await cacheService.getAll(STORES.habitLogs);
+        return cached.filter(
+          (log) =>
+            log.date >= startDate &&
+            log.date <= endDate &&
+            (!activeProfileId || log.profile_id === activeProfileId)
+        );
+      }
 
-      if (error) throw error;
-      if (this.cacheEnabled && data) await cacheService.putAll(STORES.habitLogs, data);
-      return data || [];
+      return [];
     } catch (error) {
       this.handleError(error, 'getDailyHabitCompletions');
     }
@@ -793,42 +801,66 @@ class DataService {
   public async toggleDailyHabitCompletion(
     habitId: string,
     date: string,
-    completed: boolean
+    completed: boolean,
+    extra?: {
+      member_completions?: Record<string, boolean>;
+      count_value?: number | null;
+    }
   ): Promise<any> {
     try {
       const { data: { user } } = await this.supabase.auth.getUser();
       if (!user) throw new Error('User not authenticated');
+      const activeProfileId = this.getActiveProfileId();
 
-      if (this.cacheEnabled) {
-        const cachedLogs = await cacheService.getAll(STORES.habitLogs);
-        const log = cachedLogs.find((l) => l.habit_id === habitId && l.date === date);
-        const updatedLog = {
-          id: log?.id || `temp_log_${Date.now()}`,
-          habit_id: habitId,
-          date,
-          completed,
-          user_id: user.id,
-        };
-        await cacheService.put(STORES.habitLogs, updatedLog);
+      const payload: Record<string, any> = {
+        habit_id: habitId,
+        date,
+        completed,
+        user_id: user.id,
+      };
+      if (extra?.member_completions !== undefined) {
+        payload.member_completions = extra.member_completions;
+      }
+      if (extra?.count_value !== undefined) {
+        payload.count_value = extra.count_value;
       }
 
       if (!cacheService.online) {
+        if (this.cacheEnabled) {
+          const cachedLogs = await cacheService.getAll(STORES.habitLogs);
+          const log = cachedLogs.find((l) => l.habit_id === habitId && l.date === date);
+          const updatedLog = {
+            ...log,
+            id: log?.id || `temp_log_${Date.now()}`,
+            ...payload,
+            ...(activeProfileId ? { profile_id: activeProfileId } : {}),
+          };
+          await cacheService.put(STORES.habitLogs, updatedLog);
+        }
         await cacheService.addPendingSync({
           type: 'create',
           store: 'daily_habit_completions',
-          data: { habit_id: habitId, date, completed, user_id: user.id },
+          data: payload,
         });
-        return { habit_id: habitId, date, completed };
+        return payload;
       }
 
       const { data, error } = await this.supabase
         .from('daily_habit_completions')
-        .upsert([{ habit_id: habitId, date, completed, user_id: user.id }], {
+        .upsert([payload], {
           onConflict: 'habit_id,date',
         })
         .select();
 
       if (error) throw error;
+      if (this.cacheEnabled && data?.[0]) {
+        const cachedLogs = await cacheService.getAll(STORES.habitLogs);
+        const stale = cachedLogs.filter(
+          (l) => l.habit_id === habitId && l.date === date && l.id !== data[0].id
+        );
+        await Promise.all(stale.map((l) => cacheService.delete(STORES.habitLogs, l.id)));
+        await cacheService.put(STORES.habitLogs, data[0]);
+      }
       return data[0];
     } catch (error) {
       this.handleError(error, 'toggleDailyHabitCompletion');
@@ -851,6 +883,158 @@ class DataService {
       return data[0];
     } catch (error) {
       this.handleError(error, 'updateHabitNote');
+    }
+  }
+
+  // ==================== DAILY TARGETS (TARGET HARIAN) ====================
+
+  public async getDailyTargets(): Promise<any[]> {
+    try {
+      const { data, error } = await this.supabase
+        .from('daily_targets')
+        .select('*')
+        .order('order_index', { ascending: true });
+
+      if (error) throw error;
+      return data || [];
+    } catch (error) {
+      this.handleError(error, 'getDailyTargets');
+    }
+  }
+
+  public async createDailyTarget(target: any): Promise<any> {
+    try {
+      const { data: { user } } = await this.supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+
+      const { data, error } = await this.supabase
+        .from('daily_targets')
+        .insert([{ ...target, user_id: user.id }])
+        .select();
+
+      if (error) throw error;
+      return data[0];
+    } catch (error) {
+      this.handleError(error, 'createDailyTarget');
+    }
+  }
+
+  public async updateDailyTarget(id: string, updates: any): Promise<any> {
+    try {
+      const { data, error } = await this.supabase
+        .from('daily_targets')
+        .update(updates)
+        .eq('id', id)
+        .select();
+
+      if (error) throw error;
+      return data[0];
+    } catch (error) {
+      this.handleError(error, 'updateDailyTarget');
+    }
+  }
+
+  public async deleteDailyTarget(id: string): Promise<void> {
+    try {
+      const { error } = await this.supabase
+        .from('daily_targets')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+    } catch (error) {
+      this.handleError(error, 'deleteDailyTarget');
+    }
+  }
+
+  public async seedDespaDoniRoutine(): Promise<{ habitsCreated: number; targetsCreated: number }> {
+    try {
+      const { data: { user } } = await this.supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+
+      const [existingHabits, existingTargets] = await Promise.all([
+        this.getDailyHabits(),
+        this.getDailyTargets(),
+      ]);
+
+      const routineSeeds = [
+        // Pagi (9 items)
+        { habit_name: 'Tahajjud', day_zone: 'pagi', start_time: '03:30', end_time: '04:15', order_index: 1 },
+        { habit_name: 'Qabliyah + Subuh', day_zone: 'pagi', start_time: '04:20', end_time: '05:00', order_index: 2 },
+        { habit_name: 'Yasiinan (Nyemil)', day_zone: 'pagi', start_time: '05:00', end_time: '05:30', order_index: 3 },
+        { habit_name: 'Almatsurat', day_zone: 'pagi', start_time: '05:30', end_time: '05:50', order_index: 4 },
+        { habit_name: 'Mandi pagi', day_zone: 'pagi', start_time: '05:50', end_time: '06:15', order_index: 5 },
+        { habit_name: 'Dhuha', day_zone: 'pagi', start_time: '06:30', end_time: '07:00', order_index: 6 },
+        { habit_name: 'Beberes + masak', day_zone: 'pagi', start_time: '07:00', end_time: '08:00', order_index: 7 },
+        { habit_name: 'Makan + Minum Vit', day_zone: 'pagi', start_time: '08:00', end_time: '08:30', order_index: 8 },
+        { habit_name: 'Berjemur / Jalan pagi', day_zone: 'pagi', start_time: '08:30', end_time: '09:00', order_index: 9 },
+        // Siang (4 items)
+        { habit_name: 'Dzuhur tepat waktu', day_zone: 'siang', start_time: '12:00', end_time: '12:20', order_index: 10 },
+        { habit_name: 'Makan siang', day_zone: 'siang', start_time: '12:20', end_time: '12:50', order_index: 11 },
+        { habit_name: 'Nonton podcast', day_zone: 'siang', start_time: '12:50', end_time: '13:20', order_index: 12 },
+        { habit_name: 'Tidur siang', day_zone: 'siang', start_time: '13:20', end_time: '14:00', order_index: 13 },
+        // Sore (5 items)
+        { habit_name: 'Asar tepat waktu', day_zone: 'sore', start_time: '15:15', end_time: '15:35', order_index: 14 },
+        { habit_name: 'Almatsurat', day_zone: 'sore', start_time: '15:35', end_time: '15:55', order_index: 15 },
+        { habit_name: 'Mandi sore', day_zone: 'sore', start_time: '16:00', end_time: '16:25', order_index: 16 },
+        { habit_name: 'Prepare Masak Malam', day_zone: 'sore', start_time: '16:30', end_time: '17:30', order_index: 17 },
+        { habit_name: 'Nyemil', day_zone: 'sore', start_time: '17:30', end_time: '17:50', order_index: 18 },
+        // Malam (6 items)
+        { habit_name: 'Maghrib tepat waktu', day_zone: 'malam', start_time: '18:00', end_time: '18:20', order_index: 19 },
+        { habit_name: 'Tilawah + Baca', day_zone: 'malam', start_time: '18:20', end_time: '19:00', target_count: 1, target_unit: 'juz', order_index: 20 },
+        { habit_name: 'Isya tepat waktu', day_zone: 'malam', start_time: '19:15', end_time: '19:35', order_index: 21 },
+        { habit_name: 'Makan Malam', day_zone: 'malam', start_time: '19:35', end_time: '20:15', order_index: 22 },
+        { habit_name: 'Minum Vit', day_zone: 'malam', start_time: '20:15', end_time: '20:30', order_index: 23 },
+        { habit_name: 'Istirahat', day_zone: 'malam', start_time: '21:00', end_time: '03:30', order_index: 24 },
+        // Target-backed cadence items (Daily count & Fri/Sun rules)
+        { habit_name: 'Istighfar 100x sehari', day_zone: 'pagi', start_time: '05:50', end_time: '06:00', target_count: 100, target_unit: 'x', order_index: 25 },
+        { habit_name: "Jum'at wajib Al-Kahfi", day_zone: 'pagi', start_time: '09:00', end_time: '09:45', days_of_week: [5], order_index: 26 },
+        { habit_name: 'Evaluasi Mingguan', day_zone: 'malam', start_time: '20:30', end_time: '21:00', days_of_week: [0], order_index: 27 },
+      ];
+
+      const habitKey = (h: any) => `${(h.day_zone || '').toLowerCase()}::${(h.habit_name || '').trim().toLowerCase()}`;
+      const existingHabitMap = new Map<string, any>();
+      existingHabits.forEach((h) => existingHabitMap.set(habitKey(h), h));
+
+      let habitsCreated = 0;
+      for (const seed of routineSeeds) {
+        const key = habitKey(seed);
+        if (!existingHabitMap.has(key)) {
+          const created = await this.createDailyHabit(seed);
+          existingHabitMap.set(key, created);
+          habitsCreated++;
+        }
+      }
+
+      const findHabitId = (zone: string, name: string) =>
+        existingHabitMap.get(`${zone}::${name.toLowerCase()}`)?.id || null;
+
+      const targetSeeds = [
+        { title: 'Bangun jam 03.30 WIB', target_type: 'sleep_wake', target_time: '03:30', linked_habit_id: findHabitId('pagi', 'Tahajjud'), order_index: 1 },
+        { title: 'Tidur jam 09.00 WIB (21:00)', target_type: 'sleep_bed', target_time: '21:00', linked_habit_id: findHabitId('malam', 'Istirahat'), order_index: 2 },
+        { title: 'Tilawah 1 hari 1 juz', target_type: 'count', linked_habit_id: findHabitId('malam', 'Tilawah + Baca'), order_index: 3 },
+        { title: 'Dzikir pagi petang', target_type: 'rule', linked_habit_id: findHabitId('pagi', 'Almatsurat'), order_index: 4 },
+        { title: 'Istighfar 100x sehari', target_type: 'count', linked_habit_id: findHabitId('pagi', 'Istighfar 100x sehari'), order_index: 5 },
+        { title: 'Pagi wajib yasiinan', target_type: 'rule', linked_habit_id: findHabitId('pagi', 'Yasiinan (Nyemil)'), order_index: 6 },
+        { title: "Jum'at wajib Al-Kahfi", target_type: 'weekly_day', days_of_week: [5], linked_habit_id: findHabitId('pagi', "Jum'at wajib Al-Kahfi"), order_index: 7 },
+        { title: 'Wajib tidur siang', target_type: 'rule', linked_habit_id: findHabitId('siang', 'Tidur siang'), order_index: 8 },
+        { title: 'Makan, Sholat, Tidur tepat waktu', target_type: 'rule', linked_habit_id: null, order_index: 9 },
+        { title: 'Tiap hari Minggu Evaluasi', target_type: 'weekly_day', days_of_week: [0], linked_habit_id: findHabitId('malam', 'Evaluasi Mingguan'), order_index: 10 },
+      ];
+
+      const existingTargetTitles = new Set(existingTargets.map((t) => (t.title || '').trim().toLowerCase()));
+      let targetsCreated = 0;
+      for (const seed of targetSeeds) {
+        if (!existingTargetTitles.has(seed.title.toLowerCase())) {
+          await this.createDailyTarget(seed);
+          existingTargetTitles.add(seed.title.toLowerCase());
+          targetsCreated++;
+        }
+      }
+
+      return { habitsCreated, targetsCreated };
+    } catch (error) {
+      this.handleError(error, 'seedDespaDoniRoutine');
     }
   }
 

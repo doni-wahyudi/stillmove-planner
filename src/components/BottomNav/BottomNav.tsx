@@ -1,51 +1,87 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useLanguage } from '@/contexts/LanguageContext';
+import {
+  HomeIcon,
+  CalendarWeekIcon,
+  CalendarMonthIcon,
+  TargetIcon,
+  CheckCircleIcon,
+  ListChecksIcon,
+  KanbanIcon,
+  CalendarEventIcon,
+  PenToolIcon,
+  TimerIcon,
+  PackageIcon,
+  SettingsIcon,
+  MenuGridIcon,
+  CloseIcon,
+} from '@/components/Icons/Icons';
 import './BottomNav.css';
 
 interface NavDef {
   path: string;
-  icon: string;
+  Icon: ComponentType<{ size?: number }>;
   labelKey: string;
 }
 
 const PRIMARY_DEFS: NavDef[] = [
-  { path: '/dashboard', icon: '🏠', labelKey: 'nav.home' },
-  { path: '/weekly', icon: '📅', labelKey: 'nav.weekly' },
-  { path: '/habits', icon: '✨', labelKey: 'nav.habits' },
-  { path: '/kanban', icon: '📌', labelKey: 'nav.kanban' },
-  { path: '/pomodoro', icon: '⏱️', labelKey: 'nav.pomodoro' },
+  { path: '/dashboard', Icon: HomeIcon, labelKey: 'nav.home' },
+  { path: '/weekly', Icon: CalendarWeekIcon, labelKey: 'nav.weekly' },
+  { path: '/habits', Icon: CheckCircleIcon, labelKey: 'nav.habits' },
+  { path: '/kanban', Icon: KanbanIcon, labelKey: 'nav.kanban' },
+  { path: '/pomodoro', Icon: TimerIcon, labelKey: 'nav.pomodoro' },
 ];
 
 const ALL_DEFS: NavDef[] = [
-  { path: '/dashboard', icon: '🏠', labelKey: 'nav.dashboard' },
-  { path: '/weekly', icon: '📅', labelKey: 'weekly.title' },
-  { path: '/monthly', icon: '📆', labelKey: 'monthly.title' },
-  { path: '/habits', icon: '✨', labelKey: 'habits.title' },
-  { path: '/pantry', icon: '🧊', labelKey: 'nav.pantry' },
-  { path: '/annual', icon: '🎯', labelKey: 'annual.title' },
-  { path: '/action-plan', icon: '📋', labelKey: 'nav.actionPlan' },
-  { path: '/kanban', icon: '📌', labelKey: 'kanban.title' },
-  { path: '/events', icon: '🎪', labelKey: 'events.suiteTitle' },
-  { path: '/canvas', icon: '🎨', labelKey: 'canvas.title' },
-  { path: '/pomodoro', icon: '⏱️', labelKey: 'pomodoro.title' },
-  { path: '/settings', icon: '⚙️', labelKey: 'settings.title' },
+  { path: '/dashboard', Icon: HomeIcon, labelKey: 'nav.dashboard' },
+  { path: '/weekly', Icon: CalendarWeekIcon, labelKey: 'weekly.title' },
+  { path: '/monthly', Icon: CalendarMonthIcon, labelKey: 'monthly.title' },
+  { path: '/habits', Icon: CheckCircleIcon, labelKey: 'habits.title' },
+  { path: '/pantry', Icon: PackageIcon, labelKey: 'nav.pantry' },
+  { path: '/annual', Icon: TargetIcon, labelKey: 'annual.title' },
+  { path: '/action-plan', Icon: ListChecksIcon, labelKey: 'nav.actionPlan' },
+  { path: '/kanban', Icon: KanbanIcon, labelKey: 'kanban.title' },
+  { path: '/events', Icon: CalendarEventIcon, labelKey: 'events.suiteTitle' },
+  { path: '/canvas', Icon: PenToolIcon, labelKey: 'canvas.title' },
+  { path: '/pomodoro', Icon: TimerIcon, labelKey: 'pomodoro.title' },
+  { path: '/settings', Icon: SettingsIcon, labelKey: 'settings.title' },
 ];
 
 export function BottomNav() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { language, t } = useLanguage();
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    sheetRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDrawerOpen(false);
+        moreBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
+
+  const closeDrawer = () => {
+    setDrawerOpen(false);
+    moreBtnRef.current?.focus();
+  };
 
   return (
     <>
-      {/* Primary Bottom Navigation Bar */}
       <nav
         className="bottom-nav"
-        role="navigation"
         aria-label="Mobile navigation"
       >
         {PRIMARY_DEFS.map((item) => {
           const label = t(item.labelKey);
+          const Icon = item.Icon;
           return (
             <NavLink
               key={item.path}
@@ -53,57 +89,63 @@ export function BottomNav() {
               className={({ isActive }) =>
                 `bottom-nav-item ${isActive ? 'active' : ''}`
               }
-              aria-label={`${label} view`}
+              aria-label={label}
               onClick={() => setDrawerOpen(false)}
             >
-              <span className="bottom-nav-icon">{item.icon}</span>
+              <span className="bottom-nav-icon">
+                <Icon size={19} />
+              </span>
               <span className="bottom-nav-label">{label}</span>
             </NavLink>
           );
         })}
 
-        {/* More Menu Drawer Trigger */}
         <button
+          ref={moreBtnRef}
+          type="button"
           className={`bottom-nav-item bottom-nav-more-btn ${drawerOpen ? 'active' : ''}`}
           onClick={() => setDrawerOpen((prev) => !prev)}
-          aria-label="Open all views navigation"
+          aria-label="Open all planner spaces"
           aria-expanded={drawerOpen}
         >
-          <span className="bottom-nav-icon">{drawerOpen ? '✕' : '⚡'}</span>
+          <span className="bottom-nav-icon">
+            {drawerOpen ? <CloseIcon size={19} /> : <MenuGridIcon size={19} />}
+          </span>
           <span className="bottom-nav-label">{t('nav.more')}</span>
         </button>
       </nav>
 
-      {/* Slide-Up Mobile Navigation Sheet */}
       {drawerOpen && (
         <div
           className="bottom-drawer-backdrop"
-          onClick={() => setDrawerOpen(false)}
+          onClick={closeDrawer}
         >
           <div
+            ref={sheetRef}
             className="bottom-drawer-sheet"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
-            aria-label="All views navigation sheet"
+            aria-modal="true"
+            aria-label={language === 'id' ? 'Semua Ruang Perencana' : 'All Planner Spaces'}
+            tabIndex={-1}
           >
             <div className="bottom-drawer-handle" />
             <div className="bottom-drawer-header">
-              <div className="bottom-drawer-title-wrapper">
-                <span className="bottom-drawer-title-icon">🧭</span>
-                <h3>{language === 'id' ? 'Semua Ruang Perencana' : 'All Planner Spaces'}</h3>
-              </div>
+              <h3>{language === 'id' ? 'Semua Ruang Perencana' : 'All Planner Spaces'}</h3>
               <button
+                type="button"
                 className="bottom-drawer-close"
-                onClick={() => setDrawerOpen(false)}
+                onClick={closeDrawer}
                 aria-label="Close navigation sheet"
               >
-                ✕
+                <CloseIcon size={18} />
               </button>
             </div>
 
             <div className="bottom-drawer-grid">
               {ALL_DEFS.map((item) => {
                 const label = t(item.labelKey);
+                const Icon = item.Icon;
                 return (
                   <NavLink
                     key={item.path}
@@ -113,7 +155,9 @@ export function BottomNav() {
                     }
                     onClick={() => setDrawerOpen(false)}
                   >
-                    <span className="drawer-item-icon">{item.icon}</span>
+                    <span className="drawer-item-icon">
+                      <Icon size={18} />
+                    </span>
                     <span className="drawer-item-label">{label}</span>
                   </NavLink>
                 );
@@ -127,4 +171,3 @@ export function BottomNav() {
 }
 
 export default BottomNav;
-

@@ -16,6 +16,8 @@ export interface SubProfile {
   emoji: string;
   avatar_data: string | null;
   color: string; // Frontend mapped color
+  is_shared: boolean;
+  shared_members: string[];
   created_at: string;
 }
 
@@ -24,10 +26,16 @@ interface ProfileContextType {
   activeProfile: SubProfile | null;
   isLoading: boolean;
   switchProfile: (profileId: string) => void;
-  createProfile: (name: string, emoji?: string) => Promise<SubProfile>;
+  createProfile: (
+    name: string,
+    emoji?: string,
+    options?: { is_shared?: boolean; shared_members?: string[] }
+  ) => Promise<SubProfile>;
   updateProfile: (
     profileId: string,
-    updates: Partial<Pick<SubProfile, 'name' | 'emoji' | 'avatar_data'>>
+    updates: Partial<
+      Pick<SubProfile, 'name' | 'emoji' | 'avatar_data' | 'is_shared' | 'shared_members'>
+    >
   ) => Promise<void>;
   deleteProfile: (profileId: string) => Promise<void>;
   refreshProfiles: () => Promise<void>;
@@ -66,6 +74,10 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       emoji: dbProfile.emoji || '👤',
       avatar_data: dbProfile.avatar_data || null,
       color: getProfileColor(index),
+      is_shared: Boolean(dbProfile.is_shared),
+      shared_members: Array.isArray(dbProfile.shared_members)
+        ? dbProfile.shared_members.filter((m: unknown) => typeof m === 'string' && m.trim().length > 0)
+        : [],
       created_at: dbProfile.created_at,
     };
   }, [getProfileColor]);
@@ -155,18 +167,28 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   );
 
   const createProfile = useCallback(
-    async (name: string, emoji = '👤') => {
+    async (
+      name: string,
+      emoji = '👤',
+      options?: { is_shared?: boolean; shared_members?: string[] }
+    ) => {
       if (!user) throw new Error('Not authenticated');
+
+      const payload: Record<string, unknown> = {
+        user_id: user.id,
+        name,
+        emoji,
+      };
+      if (options?.is_shared !== undefined) {
+        payload.is_shared = options.is_shared;
+      }
+      if (options?.shared_members !== undefined) {
+        payload.shared_members = options.shared_members;
+      }
 
       const { data, error } = await supabase
         .from('sub_profiles')
-        .insert([
-          {
-            user_id: user.id,
-            name,
-            emoji,
-          },
-        ])
+        .insert([payload])
         .select()
         .single();
 
@@ -182,7 +204,9 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const updateProfile = useCallback(
     async (
       profileId: string,
-      updates: Partial<Pick<SubProfile, 'name' | 'emoji' | 'avatar_data'>>
+      updates: Partial<
+        Pick<SubProfile, 'name' | 'emoji' | 'avatar_data' | 'is_shared' | 'shared_members'>
+      >
     ) => {
       const { error } = await supabase
         .from('sub_profiles')

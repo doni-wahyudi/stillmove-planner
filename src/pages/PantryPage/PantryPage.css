@@ -1,38 +1,22 @@
 /* ================================================================
-   PantryPage.css — Fridge & Pantry Tracker
+   PantryPage.css : Fridge & Pantry Tracker
    ================================================================ */
 
-/* ── Page Layout ── */
+/* Page Layout */
 .pantry-page {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 24px 20px 48px;
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
-/* ── Header ── */
-.pantry-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
 .pantry-title {
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: var(--text-primary, #f8fafc);
   margin: 0 0 4px;
-  letter-spacing: -0.5px;
+  color: var(--text-primary);
 }
 
 .pantry-subtitle {
-  font-size: 0.85rem;
-  color: var(--text-secondary, #94a3b8);
   margin: 0;
+  color: var(--text-secondary);
 }
 
 .pantry-header-actions {
@@ -98,14 +82,15 @@
 }
 
 .pantry-kpi-card {
-  background: var(--bg-surface, #1e293b);
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
-  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
   padding: 14px 16px;
   display: flex;
   align-items: center;
   gap: 12px;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  text-align: left;
+  transition: transform var(--dur-fast, 140ms) var(--ease-spring, ease), border-color var(--dur-fast, 140ms) ease;
 }
 
 .pantry-kpi-card:hover {
@@ -113,44 +98,37 @@
 }
 
 .pantry-kpi-fresh {
-  border-color: rgba(34, 197, 94, 0.25);
-  background: linear-gradient(145deg, rgba(34, 197, 94, 0.06), var(--bg-surface, #1e293b));
+  border-color: var(--status-success) !important;
 }
 
 .pantry-kpi-warning {
-  border-color: rgba(245, 158, 11, 0.25);
-  background: linear-gradient(145deg, rgba(245, 158, 11, 0.06), var(--bg-surface, #1e293b));
+  border-color: var(--status-warning) !important;
 }
 
 .pantry-kpi-critical {
-  border-color: rgba(239, 68, 68, 0.25);
-  background: linear-gradient(145deg, rgba(239, 68, 68, 0.06), var(--bg-surface, #1e293b));
+  border-color: var(--status-danger) !important;
 }
 
 .pantry-kpi-shopping {
-  border-color: rgba(99, 102, 241, 0.25);
-  background: linear-gradient(145deg, rgba(99, 102, 241, 0.06), var(--bg-surface, #1e293b));
-}
-
-.pantry-kpi-icon {
-  font-size: 1.5rem;
-  flex-shrink: 0;
+  border-color: var(--accent-primary) !important;
+  cursor: pointer;
 }
 
 .pantry-kpi-val {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: var(--text-primary, #f8fafc);
-  line-height: 1;
+  font-family: var(--font-heading);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.1;
 }
 
 .pantry-kpi-label {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-secondary, #94a3b8);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-secondary);
   margin-top: 2px;
   text-transform: uppercase;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.03em;
 }
 
 /* ── Toolbar ── */
@@ -169,61 +147,64 @@
 
 .pantry-search-icon {
   position: absolute;
-  left: 10px;
+  left: 11px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 0.9rem;
+  display: inline-flex;
+  color: var(--text-secondary);
+  pointer-events: none;
 }
 
 .pantry-search {
   width: 100%;
-  padding: 8px 12px 8px 32px;
-  background: var(--bg-surface, #1e293b);
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
-  border-radius: 8px;
-  color: var(--text-primary, #f8fafc);
+  padding: 8px 12px 8px 34px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
   font-size: 0.88rem;
-  outline: none;
-  transition: border-color 0.15s;
 }
 
 .pantry-search:focus {
-  border-color: var(--primary-color, #6366f1);
+  border-color: var(--accent-primary);
 }
 
 .pantry-filter-select {
   padding: 8px 10px;
-  background: var(--bg-surface, #1e293b);
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
-  border-radius: 8px;
-  color: var(--text-primary, #f8fafc);
-  font-size: 0.82rem;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 0.85rem;
   cursor: pointer;
-  outline: none;
 }
 
 .pantry-view-toggle {
   display: flex;
-  background: var(--bg-surface, #1e293b);
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
-  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
 .pantry-view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
   padding: 7px 12px;
   background: transparent;
   border: none;
-  color: var(--text-secondary, #94a3b8);
+  color: var(--text-secondary);
   cursor: pointer;
-  font-size: 0.95rem;
-  transition: background 0.15s, color 0.15s;
+  transition: background var(--dur-fast, 140ms) ease, color var(--dur-fast, 140ms) ease;
 }
 
 .pantry-view-btn.active,
 .pantry-view-btn:hover {
-  background: var(--primary-color, #6366f1);
-  color: #fff;
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
 }
 
 /* ── Loading / Empty ── */
@@ -267,19 +248,20 @@
 
 /* ── Pantry Card ── */
 .pantry-card {
-  background: var(--bg-surface, #1e293b);
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
-  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-fast, 140ms) var(--ease-spring, ease), box-shadow var(--dur-fast, 140ms) ease;
 }
 
 .pantry-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
 }
 
 /* Freshness border accents */
@@ -344,13 +326,13 @@
 }
 
 .meta-category {
-  background: rgba(99, 102, 241, 0.12);
-  color: #818cf8;
+  background: var(--accent-bg);
+  color: var(--accent-primary);
 }
 
 .meta-location {
-  background: rgba(6, 182, 212, 0.12);
-  color: #22d3ee;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
 }
 
 /* ── Freshness Badge ── */
@@ -449,14 +431,14 @@
 }
 
 .consume-btn:hover {
-  background: var(--primary-color, #6366f1);
-  color: #fff;
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
   border-color: transparent;
 }
 
 .consume-btn--active {
-  background: var(--primary-color, #6366f1);
-  color: #fff;
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
   border-color: transparent;
 }
 
@@ -493,9 +475,9 @@
 }
 
 .pantry-location-group {
-  background: var(--bg-surface, #1e293b);
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
-  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -504,18 +486,18 @@
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  background: rgba(255, 255, 255, 0.04);
-  border-bottom: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-default);
   font-size: 0.88rem;
   font-weight: 700;
-  color: var(--text-primary, #f8fafc);
+  color: var(--text-primary);
 }
 
 .location-count {
-  background: var(--primary-color, #6366f1);
-  color: #fff;
-  font-size: 0.7rem;
-  padding: 1px 7px;
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  font-size: 0.72rem;
+  padding: 2px 8px;
   border-radius: 999px;
   margin-left: auto;
 }
@@ -619,9 +601,9 @@
 
 /* ── Shopping List View ── */
 .pantry-shopping-view {
-  background: var(--bg-surface, #1e293b);
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
-  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -630,14 +612,14 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  border-bottom: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
+  border-bottom: 1px solid var(--border-default);
 }
 
 .shopping-list-header h2 {
   font-size: 1rem;
   font-weight: 700;
   margin: 0;
-  color: var(--text-primary, #f8fafc);
+  color: var(--text-primary);
 }
 
 .shopping-items-list {
@@ -686,8 +668,8 @@
 }
 
 .shopping-item-unit {
-  font-size: 0.72rem;
-  color: #6366f1;
+  font-size: 0.75rem;
+  color: var(--accent-primary);
   font-weight: 600;
 }
 
@@ -784,14 +766,14 @@
 }
 
 .fraction-btn:hover {
-  background: rgba(99, 102, 241, 0.2);
-  color: #818cf8;
-  border-color: rgba(99, 102, 241, 0.4);
+  background: var(--accent-bg);
+  color: var(--accent-primary);
+  border-color: var(--border-accent);
 }
 
 .fraction-btn--active {
-  background: var(--primary-color, #6366f1);
-  color: #fff;
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
   border-color: transparent;
 }
 
@@ -836,4 +818,9 @@
   .pantry-header {
     flex-direction: column;
   }
+}
+
+
+.pantry-search-wrap .pantry-search {
+  padding-left: 36px !important;
 }

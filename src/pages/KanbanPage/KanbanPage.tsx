@@ -3,6 +3,7 @@ import dataService from '@/services/DataService';
 import { useProfile } from '@/contexts/ProfileContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/components/Toast/Toast';
+import { SettingsIcon, SlidersIcon, CloseIcon, LinkIcon } from '@/components/Icons/Icons';
 import '../PlannerPages.css';
 
 const DEFAULT_COLUMNS = ['To do', 'In progress', 'Done'];
@@ -115,11 +116,13 @@ export function KanbanPage() {
   const [comments, setComments] = useState<CardComment[]>([]);
   const [newCommentText, setNewCommentText] = useState('');
   const [activity, setActivity] = useState<ActivityLog[]>([]);
+  const [loadError, setLoadError] = useState('');
 
   // Load Boards
   const loadBoards = useCallback(async () => {
     if (!activeProfile) return;
     setLoading(true);
+    setLoadError('');
     try {
       const data = await dataService.getKanbanBoards();
       setBoards(data || []);
@@ -128,11 +131,12 @@ export function KanbanPage() {
       }
     } catch (error) {
       console.error('Failed to load boards:', error);
-      showToast('Failed to load Kanban boards', 'error');
+      setLoadError(t('common.loadError'));
+      showToast(t('common.loadError'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [activeProfile, showToast]);
+  }, [activeProfile, showToast, t]);
 
   // Load single board data (columns + cards)
   const loadBoardData = useCallback(async (id: string) => {
@@ -163,6 +167,19 @@ export function KanbanPage() {
       loadBoardData(boardId);
     }
   }, [boardId, loadBoardData]);
+
+  useEffect(() => {
+    if (!selectedCard && !showCreateBoardModal && !showEditBoardModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedCard(null);
+        setShowCreateBoardModal(false);
+        setShowEditBoardModal(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedCard, showCreateBoardModal, showEditBoardModal]);
 
   // Available labels in active board
   const allLabels = useMemo(() => {
@@ -603,12 +620,13 @@ export function KanbanPage() {
       {/* Header with Board Switcher */}
       <header className="planner-header">
         <div>
-          <h2>{t('kanban.title')}</h2>
+          <h1>{t('kanban.title')}</h1>
           <p>{activeBoard?.description || t('kanban.subtitle')}</p>
         </div>
         <div className="planner-header-actions">
           <select
             className="planner-select"
+            aria-label="Select Kanban board"
             value={boardId}
             onChange={(e) => setBoardId(e.target.value)}
           >
@@ -620,6 +638,7 @@ export function KanbanPage() {
           </select>
           {activeBoard && (
             <button
+              type="button"
               className="btn-secondary"
               title="Edit Board Title/Description"
               onClick={() => {
@@ -628,10 +647,12 @@ export function KanbanPage() {
                 setShowEditBoardModal(true);
               }}
             >
-              ⚙️ {t('kanban.manageBoard')}
+              <SettingsIcon size={15} />
+              <span>{t('kanban.manageBoard')}</span>
             </button>
           )}
           <button
+            type="button"
             className="btn-primary"
             onClick={() => {
               setBoardTitleInput('');
@@ -644,6 +665,15 @@ export function KanbanPage() {
         </div>
       </header>
 
+      {loadError && (
+        <div className="sm-error-banner" role="alert">
+          <span>{loadError}</span>
+          <button type="button" className="btn-secondary btn-sm" onClick={loadBoards}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
+
       {/* Filter and Search Bar */}
       <section className="planner-card kanban-filter-bar">
         <div className="kanban-filter-row">
@@ -651,40 +681,51 @@ export function KanbanPage() {
           <div className="kanban-search-box">
             <input
               type="text"
+              aria-label="Search cards"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="🔍 Search cards by title, description, or label..."
+              placeholder="Search cards by title, description, or label..."
             />
             {searchQuery && (
-              <button className="clear-search-btn" onClick={() => setSearchQuery('')}>
-                ×
+              <button
+                type="button"
+                className="clear-search-btn"
+                aria-label="Clear card search"
+                onClick={() => setSearchQuery('')}
+              >
+                <CloseIcon size={14} />
               </button>
             )}
           </div>
 
           {/* Priority filter */}
           <div className="kanban-filter-group">
-            <label>Priority:</label>
+            <label htmlFor="kanban-priority-filter">Priority:</label>
             <select
+              id="kanban-priority-filter"
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value as any)}
             >
               <option value="all">All Priorities</option>
-              <option value="high">🔴 High</option>
-              <option value="medium">🟡 Medium</option>
-              <option value="low">🟢 Low</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
             </select>
           </div>
 
           {/* Label filter */}
           {allLabels.length > 0 && (
             <div className="kanban-filter-group">
-              <label>Tag:</label>
-              <select value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)}>
+              <label htmlFor="kanban-label-filter">Tag:</label>
+              <select
+                id="kanban-label-filter"
+                value={labelFilter}
+                onChange={(e) => setLabelFilter(e.target.value)}
+              >
                 <option value="all">All Tags</option>
                 {allLabels.map((l) => (
                   <option key={l} value={l}>
-                    🏷️ {l}
+                    {l}
                   </option>
                 ))}
               </select>
@@ -693,15 +734,16 @@ export function KanbanPage() {
 
           {/* Due date filter */}
           <div className="kanban-filter-group">
-            <label>Due:</label>
+            <label htmlFor="kanban-due-filter">Due:</label>
             <select
+              id="kanban-due-filter"
               value={dueDateFilter}
               onChange={(e) => setDueDateFilter(e.target.value as any)}
             >
               <option value="all">All Dates</option>
-              <option value="overdue">⚠️ Overdue</option>
-              <option value="today">📅 Due Today</option>
-              <option value="week">🗓️ Due This Week</option>
+              <option value="overdue">Overdue</option>
+              <option value="today">Due Today</option>
+              <option value="week">Due This Week</option>
               <option value="none">No Due Date</option>
             </select>
           </div>
@@ -709,6 +751,7 @@ export function KanbanPage() {
           {/* Reset button */}
           {(searchQuery || priorityFilter !== 'all' || labelFilter !== 'all' || dueDateFilter !== 'all') && (
             <button
+              type="button"
               className="btn-secondary clear-filters-btn"
               onClick={() => {
                 setSearchQuery('');
@@ -728,15 +771,20 @@ export function KanbanPage() {
         <div className="kanban-workspace">
           {/* Collapsible Backlog Drawer */}
           <aside className={`kanban-backlog ${isBacklogExpanded ? 'expanded' : 'collapsed'}`}>
-            <div className="kanban-backlog-header" onClick={() => setIsBacklogExpanded(!isBacklogExpanded)}>
-              <div className="backlog-title-wrap">
-                <span className="backlog-chevron">{isBacklogExpanded ? '▼' : '▶'}</span>
+            <button
+              type="button"
+              className="kanban-backlog-header"
+              aria-expanded={isBacklogExpanded}
+              onClick={() => setIsBacklogExpanded(!isBacklogExpanded)}
+            >
+              <span className="backlog-title-wrap">
+                <span className="backlog-chevron" aria-hidden="true">{isBacklogExpanded ? '▼' : '▶'}</span>
                 <h3>Backlog</h3>
-              </div>
-              <span className="kanban-badge">
+              </span>
+              <span className="kanban-badge tabular-nums">
                 {filteredCards.filter((c) => c.is_backlog).length}
               </span>
-            </div>
+            </button>
 
             {isBacklogExpanded && (
               <div
@@ -797,7 +845,7 @@ export function KanbanPage() {
           </aside>
 
           {/* Kanban Columns List */}
-          <main className="kanban-columns-container">
+          <div className="kanban-columns-container">
             {columns.map((col) => {
               const colCards = filteredCards.filter((c) => c.column_id === col.id && !c.is_backlog);
               const isOverWip = col.wip_limit ? colCards.length > col.wip_limit : false;
@@ -829,21 +877,25 @@ export function KanbanPage() {
 
                     <div className="column-header-actions" onClick={(e) => e.stopPropagation()}>
                       <button
+                        type="button"
                         className="col-action-btn"
+                        aria-label={`Set WIP limit for ${col.title}`}
                         title="Set WIP limit"
                         onClick={() => {
                           const val = window.prompt('Set WIP limit (leave blank for none):', String(col.wip_limit || ''));
                           if (val !== null) handleUpdateColumnWip(col.id, val);
                         }}
                       >
-                        ⚡
+                        <SlidersIcon size={14} />
                       </button>
                       <button
+                        type="button"
                         className="col-action-btn col-action-btn--delete"
+                        aria-label={`Delete column ${col.title}`}
                         title="Delete Column"
                         onClick={() => handleDeleteColumn(col.id)}
                       >
-                        ×
+                        <CloseIcon size={14} />
                       </button>
                     </div>
                   </div>
@@ -934,11 +986,11 @@ export function KanbanPage() {
                 </div>
               </div>
             ) : (
-              <button className="kanban-add-column-btn" onClick={() => setShowAddColumn(true)}>
+              <button type="button" className="kanban-add-column-btn" onClick={() => setShowAddColumn(true)}>
                 + Add Column
               </button>
             )}
-          </main>
+          </div>
         </div>
       )}
 
@@ -949,6 +1001,7 @@ export function KanbanPage() {
             className="planner-modal kanban-card-modal"
             role="dialog"
             aria-modal="true"
+            aria-label="Card Details"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="planner-card-header">
@@ -959,11 +1012,12 @@ export function KanbanPage() {
                 <h3>Card Details</h3>
               </div>
               <div className="modal-top-actions">
-                <button className="btn-secondary btn-sm" onClick={handleCopyCardLink} title="Copy direct link to card">
-                  🔗 Link
+                <button type="button" className="btn-secondary btn-sm" onClick={handleCopyCardLink} title="Copy direct link to card">
+                  <LinkIcon size={14} />
+                  <span>Link</span>
                 </button>
-                <button className="planner-danger" onClick={() => setSelectedCard(null)}>
-                  ×
+                <button type="button" className="planner-danger" aria-label="Close card details" onClick={() => setSelectedCard(null)}>
+                  <CloseIcon size={15} />
                 </button>
               </div>
             </div>

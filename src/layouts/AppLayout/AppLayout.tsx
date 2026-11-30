@@ -8,11 +8,14 @@ import './AppLayout.css';
 
 export function AppLayout() {
   return (
-    <div id="app" role="application" aria-label="Stillmove Planner Application">
+    <div id="app">
+      <a href="#main-content" className="skip-to-main">
+        Skip to main content
+      </a>
       <Navbar />
-      <main className="main-content" role="main" aria-label="Main content">
+      <main id="main-content" className="main-content" tabIndex={-1}>
         <Breadcrumb />
-        <div className="view-container" role="region" aria-live="polite">
+        <div className="view-container">
           <Outlet />
         </div>
       </main>

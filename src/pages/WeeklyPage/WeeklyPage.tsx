@@ -3,6 +3,7 @@ import dataService from '@/services/DataService';
 import { useProfile } from '@/contexts/ProfileContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/components/Toast/Toast';
+import { CloseIcon, PlusIcon } from '@/components/Icons/Icons';
 import '../PlannerPages.css';
 
 type WeeklyGoal = any;
@@ -99,6 +100,7 @@ export function WeeklyPage() {
   const [priority, setPriority] = useState('Medium');
   const [draggedBlockId, setDraggedBlockId] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [dailyGoals, setDailyGoals] = useState<DailyGoal[]>(loadDG);
   const [selectedDayKey, setSelectedDayKey] = useState(toDateKey(new Date()));
@@ -119,16 +121,28 @@ export function WeeklyPage() {
   const loadData = useCallback(async () => {
     if (!activeProfile) return;
     setIsLoading(true);
+    setLoadError('');
     try {
       const [ng, nb] = await Promise.all([dataService.getWeeklyGoals(year, weekNumber), dataService.getTimeBlocksRange(toDateKey(weekStart), toDateKey(weekEnd))]);
       setGoals(ng || []); setBlocks(nb || []);
-    } catch (err) { console.error(err); showToast('Failed to load weekly planner', 'error'); }
+    } catch (err) { console.error(err); setLoadError(t('common.loadError')); showToast(t('common.loadError'), 'error'); }
     finally { setIsLoading(false); }
-  }, [activeProfile, showToast, weekEnd, weekNumber, weekStart, year]);
+  }, [activeProfile, showToast, t, weekEnd, weekNumber, weekStart, year]);
 
   useEffect(() => { loadData(); }, [loadData]);
   useEffect(() => { if (scheduleRef.current) scheduleRef.current.scrollTop = (SCROLL_TO_HOUR - GRID_START) * HOUR_HEIGHT; }, [weekStart]);
   useEffect(() => { if (showQuickAdd) setTimeout(() => quickInputRef.current?.focus(), 80); }, [showQuickAdd]);
+  useEffect(() => {
+    if (!showQuickAdd && !showEditModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowQuickAdd(false);
+        setShowEditModal(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [showQuickAdd, showEditModal]);
 
   const isId = language === 'id';
   const todayDG = dailyGoals.filter((g) => g.date === selectedDayKey);
@@ -196,21 +210,30 @@ export function WeeklyPage() {
     <div className="planner-page weekly-page-full">
       <header className="planner-header">
         <div>
-          <h2>{t('weekly.title')}</h2>
-          <p>Week {weekNumber}: {toDateKey(weekStart)} – {toDateKey(weekEnd)}</p>
+          <h1>{t('weekly.title')}</h1>
+          <p className="tabular-nums">
+            {isId ? `Minggu ${weekNumber}: ${toDateKey(weekStart)} s.d. ${toDateKey(weekEnd)}` : `Week ${weekNumber}: ${toDateKey(weekStart)} to ${toDateKey(weekEnd)}`}
+          </p>
         </div>
         <div className="planner-header-actions">
-          <button className="btn-secondary" onClick={() => setAnchorDate(new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate() - 7))}>{t('weekly.prevWeek')}</button>
-          <button className="btn-secondary" onClick={() => setAnchorDate(new Date())}>{t('habits.jumpToday')}</button>
-          <button className="btn-secondary" onClick={() => setAnchorDate(new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate() + 7))}>{t('weekly.nextWeek')}</button>
+          <button type="button" className="btn-secondary" onClick={() => setAnchorDate(new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate() - 7))}>{t('weekly.prevWeek')}</button>
+          <button type="button" className="btn-secondary" onClick={() => setAnchorDate(new Date())}>{t('habits.jumpToday')}</button>
+          <button type="button" className="btn-secondary" onClick={() => setAnchorDate(new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate() + 7))}>{t('weekly.nextWeek')}</button>
         </div>
       </header>
+
+      {loadError && (
+        <div className="sm-error-banner" role="alert">
+          <span>{loadError}</span>
+          <button type="button" className="btn-secondary btn-sm" onClick={loadData}>{t('common.retry')}</button>
+        </div>
+      )}
 
       <div className="weekly-goals-row">
         <section className="planner-card">
           <div className="planner-card-header">
-            <h3>🎯 {isId ? 'Target Mingguan' : 'Weekly Goals'}</h3>
-            <span className="planner-muted">{goals.filter((g) => g.completed).length}/{goals.length}</span>
+            <h2>{isId ? 'Target Mingguan' : 'Weekly Goals'}</h2>
+            <span className="planner-muted tabular-nums">{goals.filter((g) => g.completed).length}/{goals.length}</span>
           </div>
           <div className="planner-list">
             {goals.length === 0
@@ -221,24 +244,24 @@ export function WeeklyPage() {
                     <input type="checkbox" checked={Boolean(goal.completed)} onChange={async (e) => { const c = e.target.checked; setGoals((p) => p.map((x) => x.id === goal.id ? { ...x, completed: c } : x)); await dataService.updateWeeklyGoal(goal.id, { completed: c }); }} />{' '}
                     <strong style={{ textDecoration: goal.completed ? 'line-through' : 'none' }}>{goal.goal_text}</strong>
                   </label>
-                  <button className="planner-danger" onClick={async () => { await dataService.deleteWeeklyGoal(goal.id); setGoals((p) => p.filter((x) => x.id !== goal.id)); }}>×</button>
-                  <small style={{ color: PRIORITY_COLORS[goal.priority] || '#64748b', gridColumn: '1/-1', fontWeight: 700 }}>{goal.priority || 'Medium'}</small>
+                  <button type="button" className="planner-danger" aria-label={`Delete goal ${goal.goal_text}`} onClick={async () => { await dataService.deleteWeeklyGoal(goal.id); setGoals((p) => p.filter((x) => x.id !== goal.id)); }}><CloseIcon size={14} /></button>
+                  <small style={{ color: PRIORITY_COLORS[goal.priority] || 'var(--text-secondary)', gridColumn: '1/-1', fontWeight: 700 }}>{goal.priority || 'Medium'}</small>
                 </div>
               ))}
           </div>
           <div className="planner-form mt-2">
-            <input value={goalText} onChange={(e) => setGoalText(e.target.value)} placeholder={isId ? 'Target minggu baru...' : 'New weekly goal...'} onKeyDown={(e) => e.key === 'Enter' && addGoal()} />
+            <input aria-label={isId ? 'Target minggu baru' : 'New weekly goal'} value={goalText} onChange={(e) => setGoalText(e.target.value)} placeholder={isId ? 'Target minggu baru...' : 'New weekly goal...'} onKeyDown={(e) => e.key === 'Enter' && addGoal()} />
             <div className="planner-form-row">
-              <select value={priority} onChange={(e) => setPriority(e.target.value)}><option>Urgent</option><option>Medium</option><option>Low</option></select>
-              <button className="btn-primary" onClick={addGoal}>{isId ? 'Tambah' : 'Add Goal'}</button>
+              <select aria-label="Goal priority" value={priority} onChange={(e) => setPriority(e.target.value)}><option>Urgent</option><option>Medium</option><option>Low</option></select>
+              <button type="button" className="btn-primary" onClick={addGoal}>{isId ? 'Tambah' : 'Add Goal'}</button>
             </div>
           </div>
         </section>
 
         <section className="planner-card weekly-daily-goals-card">
           <div className="planner-card-header">
-            <h3>📋 {isId ? 'Target Harian' : 'Daily Goals'}</h3>
-            <span className="planner-muted">{todayDG.filter((g) => g.completed).length}/{todayDG.length}</span>
+            <h2>{isId ? 'Target Harian' : 'Daily Goals'}</h2>
+            <span className="planner-muted tabular-nums">{todayDG.filter((g) => g.completed).length}/{todayDG.length}</span>
           </div>
           <div className="daily-goals-day-tabs">
             {weekDays.map((day) => {
@@ -246,10 +269,10 @@ export function WeeklyPage() {
               const dg = dailyGoals.filter((g) => g.date === key);
               const dc = dg.filter((g) => g.completed).length;
               return (
-                <button key={key} className={`daily-goals-day-tab${key === selectedDayKey ? ' active' : ''}${key === todayKey ? ' today' : ''}`} onClick={() => setSelectedDayKey(key)} title={key}>
+                <button type="button" key={key} className={`daily-goals-day-tab${key === selectedDayKey ? ' active' : ''}${key === todayKey ? ' today' : ''}`} onClick={() => setSelectedDayKey(key)} title={key}>
                   <span className="day-tab-label">{day.toLocaleDateString(isId ? 'id-ID' : 'en-US', { weekday: 'narrow' })}</span>
-                  <span className="day-tab-date">{day.getDate()}</span>
-                  {dg.length > 0 && <span className={`day-tab-badge${dc === dg.length ? ' done' : ''}`}>{dc}/{dg.length}</span>}
+                  <span className="day-tab-date tabular-nums">{day.getDate()}</span>
+                  {dg.length > 0 && <span className={`day-tab-badge tabular-nums${dc === dg.length ? ' done' : ''}`}>{dc}/{dg.length}</span>}
                 </button>
               );
             })}
@@ -260,14 +283,14 @@ export function WeeklyPage() {
               : todayDG.map((g) => (
                 <div className={`daily-goal-row${g.completed ? ' completed' : ''}`} key={g.id}>
                   <label className="daily-goal-label"><input type="checkbox" checked={g.completed} onChange={() => toggleDG(g.id)} /><span>{g.text}</span></label>
-                  <button className="planner-danger" style={{ minWidth: 28, minHeight: 28 }} onClick={() => deleteDG(g.id)}>×</button>
+                  <button type="button" className="planner-danger" aria-label={`Delete task ${g.text}`} style={{ minWidth: 32, minHeight: 32 }} onClick={() => deleteDG(g.id)}><CloseIcon size={13} /></button>
                 </div>
               ))}
           </div>
           <div className="planner-form mt-2">
             <div className="planner-form-row">
-              <input value={dailyGoalText} onChange={(e) => setDailyGoalText(e.target.value)} placeholder={isId ? 'Tambah target hari ini...' : 'Add a task...'} onKeyDown={(e) => e.key === 'Enter' && addDG()} />
-              <button className="btn-primary" onClick={addDG}>+</button>
+              <input aria-label={isId ? 'Tambah target hari ini' : 'Add daily task'} value={dailyGoalText} onChange={(e) => setDailyGoalText(e.target.value)} placeholder={isId ? 'Tambah target hari ini...' : 'Add a task...'} onKeyDown={(e) => e.key === 'Enter' && addDG()} />
+              <button type="button" className="btn-primary" aria-label={isId ? 'Tambah target harian' : 'Add daily task'} onClick={addDG}><PlusIcon size={16} /></button>
             </div>
           </div>
         </section>
@@ -275,8 +298,8 @@ export function WeeklyPage() {
 
       <section className="planner-card weekly-schedule-full">
         <div className="planner-card-header">
-          <h3>{isId ? 'Jadwal Mingguan' : 'Weekly Schedule'}</h3>
-          <span className="planner-muted">{blocks.length} {isId ? 'blok' : 'blocks'} · {isId ? 'Klik slot kosong untuk tambah aktivitas' : 'Click any empty slot to add an activity'}</span>
+          <h2>{isId ? 'Jadwal Mingguan' : 'Weekly Schedule'}</h2>
+          <span className="planner-muted tabular-nums">{blocks.length} {isId ? 'blok' : 'blocks'} - {t('weekly.timeSlotPrefill')}</span>
         </div>
         <div className="weekly-grid-wrapper" ref={scheduleRef}>
           <div className="weekly-time-axis">
@@ -311,15 +334,15 @@ export function WeeklyPage() {
       </section>
 
       {showQuickAdd && (
-        <div className="planner-modal-backdrop" onMouseDown={closeQA}>
+        <div className="planner-modal-backdrop" onMouseDown={closeQA} role="dialog" aria-modal="true" aria-label={isId ? 'Tambah Aktivitas' : 'Add Activity'}>
           <div className="planner-modal weekly-quick-add-modal" onMouseDown={(e) => e.stopPropagation()}>
             <div className="weekly-edit-modal__header">
-              <h3>⚡ {isId ? 'Tambah Aktivitas' : 'Add Activity'}</h3>
-              <button className="planner-danger" onClick={closeQA}>×</button>
+              <h3>{isId ? 'Tambah Aktivitas' : 'Add Activity'}</h3>
+              <button type="button" className="planner-danger" aria-label="Close modal" onClick={closeQA}><CloseIcon size={15} /></button>
             </div>
-            <div className="quick-add-meta">
-              <span className="quick-add-chip">📅 {quickAdd.date}</span>
-              <span className="quick-add-chip">🕐 {quickAdd.start_time} – {quickAdd.end_time}</span>
+            <div className="quick-add-meta tabular-nums">
+              <span className="quick-add-chip">{quickAdd.date}</span>
+              <span className="quick-add-chip">{quickAdd.start_time} to {quickAdd.end_time}</span>
             </div>
             <div className="planner-form">
               <input

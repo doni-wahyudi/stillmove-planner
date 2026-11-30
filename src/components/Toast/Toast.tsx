@@ -5,6 +5,12 @@ import {
   useCallback,
   type ReactNode,
 } from 'react';
+import {
+  CheckCircleIcon,
+  WarningIcon,
+  InfoIcon,
+  CloseIcon,
+} from '@/components/Icons/Icons';
 import './Toast.css';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
@@ -46,21 +52,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="toast-container" aria-live="polite">
+      <div className="toast-container" aria-live="polite" aria-atomic="true">
         {toasts.map((toast) => (
           <div
             key={toast.id}
             className={`toast toast--${toast.type}`}
-            role="alert"
-            onClick={() => dismissToast(toast.id)}
+            role="status"
           >
-            <span className="toast__icon">
-              {toast.type === 'success' && '✓'}
-              {toast.type === 'error' && '✕'}
-              {toast.type === 'warning' && '⚠'}
-              {toast.type === 'info' && 'ℹ'}
+            <span className="toast__icon" aria-hidden="true">
+              {toast.type === 'success' && <CheckCircleIcon size={17} />}
+              {toast.type === 'error' && <WarningIcon size={17} />}
+              {toast.type === 'warning' && <WarningIcon size={17} />}
+              {toast.type === 'info' && <InfoIcon size={17} />}
             </span>
             <span className="toast__message">{toast.message}</span>
+            <button
+              type="button"
+              className="toast__dismiss"
+              onClick={() => dismissToast(toast.id)}
+              aria-label="Dismiss notification"
+            >
+              <CloseIcon size={14} />
+            </button>
           </div>
         ))}
       </div>

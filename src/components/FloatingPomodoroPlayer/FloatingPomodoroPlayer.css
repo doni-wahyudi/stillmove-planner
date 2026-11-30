@@ -1,31 +1,25 @@
-/* ============================================================
+/* ==========================================================================
    Floating Pomodoro Mini-Player Styles
-   ============================================================ */
+   ========================================================================== */
 
 .floating-pomodoro-player {
   position: fixed;
   z-index: 9999;
   user-select: none;
   font-family: inherit;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  border-radius: 12px;
-  background: var(--bg-surface, #ffffff);
-  border: 1px solid var(--border-default, rgba(0, 0, 0, 0.12));
-  backdrop-filter: blur(12px);
-  transition: box-shadow 0.15s ease;
+  box-shadow: var(--shadow-lg);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  transition: box-shadow var(--dur-fast, 140ms) ease;
 }
 
-.floating-pomodoro-player:hover {
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-}
-
-/* Minimized Pill View */
 .floating-mini-pill {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
+  padding: 6px 10px;
+  border-radius: var(--radius-full);
   cursor: grab;
 }
 
@@ -34,41 +28,42 @@
 }
 
 .mini-mode-icon {
-  font-size: 1rem;
+  display: inline-flex;
+  color: var(--accent-primary);
 }
 
 .mini-time-text {
   font-size: 0.92rem;
-  font-weight: 800;
-  color: var(--text-primary, #1e293b);
-  letter-spacing: 0.5px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 .mini-play-btn,
 .mini-expand-btn {
-  background: var(--bg-elevated, #f1f5f9);
-  border: none;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
   border-radius: 50%;
-  width: 26px;
-  height: 26px;
-  display: flex;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.75rem;
-  color: var(--text-primary, #1e293b);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background var(--dur-fast, 140ms) ease, color var(--dur-fast, 140ms) ease;
 }
 
 .mini-play-btn:hover,
 .mini-expand-btn:hover {
-  background: var(--accent-primary, #2563eb);
-  color: #ffffff;
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  border-color: var(--accent-primary);
 }
 
-/* Expanded Card View */
 .floating-expanded-card {
-  width: 250px;
+  width: 256px;
   display: flex;
   flex-direction: column;
 }
@@ -78,10 +73,10 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 12px;
-  background: var(--bg-elevated, #f8fafc);
-  border-top-left-radius: 11px;
-  border-top-right-radius: 11px;
-  border-bottom: 1px solid var(--border-default, rgba(0, 0, 0, 0.08));
+  background: var(--bg-elevated);
+  border-top-left-radius: 13px;
+  border-top-right-radius: 13px;
+  border-bottom: 1px solid var(--border-default);
   cursor: grab;
 }
 
@@ -96,32 +91,33 @@
 }
 
 .floating-mode-badge {
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: 0.7rem;
+  font-weight: 700;
   text-transform: uppercase;
-  padding: 2px 6px;
-  border-radius: 4px;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
 }
 
 .floating-mode-badge.focus {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--accent-bg);
+  color: var(--accent-primary);
 }
 
 .floating-mode-badge.shortBreak {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--status-success-bg);
+  color: var(--status-success);
 }
 
 .floating-mode-badge.longBreak {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
 }
 
 .floating-session-num {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .floating-header-actions {
@@ -131,26 +127,29 @@
 }
 
 .float-header-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   background: transparent;
   border: none;
   font-size: 0.85rem;
-  color: var(--text-secondary, #94a3b8);
+  font-weight: 700;
+  color: var(--text-secondary);
   cursor: pointer;
-  padding: 1px 4px;
-  border-radius: 4px;
-  line-height: 1;
+  border-radius: var(--radius-sm);
 }
 
 .float-header-btn:hover {
-  background: var(--bg-surface, #ffffff);
-  color: var(--text-primary, #1e293b);
+  background: var(--bg-surface);
+  color: var(--text-primary);
 }
 
 .float-close-btn:hover {
-  color: #ef4444;
+  color: var(--status-danger);
 }
 
-/* Floating Body */
 .floating-body {
   padding: 12px;
   display: flex;
@@ -160,17 +159,17 @@
 }
 
 .floating-time-display {
-  font-size: 1.8rem;
-  font-weight: 800;
-  letter-spacing: 1px;
-  color: var(--text-primary, #1e293b);
+  font-family: var(--font-heading);
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
   line-height: 1.1;
 }
 
 .floating-task-preview {
-  font-size: 0.72rem;
-  color: var(--text-secondary, #64748b);
-  max-width: 220px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  max-width: 224px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -187,74 +186,49 @@
 
 .floating-primary-btn {
   flex: 1;
-  padding: 6px 8px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
   border: none;
-  background: #2563eb;
-  color: #ffffff;
-  font-size: 0.78rem;
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
-  transition: opacity 0.12s ease;
 }
 
 .floating-primary-btn:hover {
-  opacity: 0.9;
+  background: var(--accent-secondary);
 }
 
 .floating-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
   padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border-default, rgba(0, 0, 0, 0.1));
-  background: var(--bg-elevated, #f8fafc);
-  color: var(--text-primary, #1e293b);
-  font-size: 0.72rem;
-  font-weight: 600;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
   cursor: pointer;
-  transition: all 0.12s ease;
 }
 
 .floating-secondary-btn:hover {
-  background: var(--bg-hover, #e2e8f0);
+  background: var(--bg-hover);
 }
 
-/* ============================================================
-   Mobile / Tablet Responsive Adjustments
-   ============================================================ */
-
-/* On small screens: make player smaller and anchor it above the bottom nav */
 @media (max-width: 768px) {
   .floating-expanded-card {
-    width: 220px;
+    width: 224px;
   }
 
-  .floating-time-display {
-    font-size: 1.5rem;
-  }
-
-  /* Force the player to always appear above bottom nav on mobile */
   .floating-pomodoro-player {
-    /* Don't let it go below bottom nav zone (~80px + safe area) */
-    max-height: calc(100vh - 100px - env(safe-area-inset-bottom, 0));
-  }
-}
-
-@media (max-width: 480px) {
-  .floating-expanded-card {
-    width: 190px;
-  }
-
-  .floating-time-display {
-    font-size: 1.3rem;
-  }
-
-  .floating-body {
-    padding: 8px;
-    gap: 6px;
-  }
-
-  .floating-primary-btn {
-    font-size: 0.72rem;
-    padding: 5px 6px;
+    max-height: calc(100dvh - 100px - env(safe-area-inset-bottom, 0px));
   }
 }

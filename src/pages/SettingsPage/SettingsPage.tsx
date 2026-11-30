@@ -9,6 +9,19 @@ import aiService, { type AISettings } from '@/services/AIService';
 import cacheService from '@/services/CacheService';
 import { getSupabaseClient } from '@/db/supabase';
 import { AI_PROVIDERS } from '@/config';
+import {
+  SettingsIcon,
+  SlidersIcon,
+  UsersIcon,
+  UserIcon,
+  DatabaseIcon,
+  DownloadIcon,
+  UploadIcon,
+  TrashIcon,
+  EditIcon,
+  CloseIcon,
+  WarningIcon,
+} from '@/components/Icons/Icons';
 import './SettingsPage.css';
 
 type ActiveTab = 'general' | 'ai' | 'profiles' | 'account' | 'data';
@@ -59,9 +72,13 @@ export function SettingsPage() {
   // Sub Profiles Edit State
   const [newProfileName, setNewProfileName] = useState('');
   const [newProfileEmoji, setNewProfileEmoji] = useState('👤');
+  const [newProfileShared, setNewProfileShared] = useState(false);
+  const [newProfileMembers, setNewProfileMembers] = useState('Doni, Despa');
   const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [editingEmoji, setEditingEmoji] = useState('👤');
+  const [editingShared, setEditingShared] = useState(false);
+  const [editingMembers, setEditingMembers] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingProfileId, setUploadingProfileId] = useState<string | null>(null);
 
@@ -209,16 +226,32 @@ export function SettingsPage() {
     }
   };
 
+  const parseMembersList = (raw: string): string[] =>
+    raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s, idx, arr) => s.length > 0 && arr.indexOf(s) === idx);
+
   // Profiles CRUD Handlers
   const handleCreateProfile = async () => {
     if (!newProfileName.trim()) {
       showToast('Profile name is required', 'warning');
       return;
     }
+    const members = newProfileShared ? parseMembersList(newProfileMembers) : [];
+    if (newProfileShared && members.length < 2) {
+      showToast('Enter at least 2 member names separated by commas (e.g. Doni, Despa)', 'warning');
+      return;
+    }
     try {
-      await createProfile(newProfileName.trim(), newProfileEmoji);
+      await createProfile(newProfileName.trim(), newProfileEmoji, {
+        is_shared: newProfileShared,
+        shared_members: members,
+      });
       setNewProfileName('');
       setNewProfileEmoji('👤');
+      setNewProfileShared(false);
+      setNewProfileMembers('Doni, Despa');
       showToast('Profile created successfully', 'success');
     } catch (e) {
       showToast('Failed to create profile', 'error');
@@ -229,6 +262,12 @@ export function SettingsPage() {
     setEditingProfileId(profile.id);
     setEditingName(profile.name);
     setEditingEmoji(profile.emoji || '👤');
+    setEditingShared(Boolean(profile.is_shared));
+    setEditingMembers(
+      Array.isArray(profile.shared_members) && profile.shared_members.length > 0
+        ? profile.shared_members.join(', ')
+        : 'Doni, Despa'
+    );
   };
 
   const handleSaveProfileEdit = async () => {
@@ -237,10 +276,17 @@ export function SettingsPage() {
       showToast('Profile name is required', 'warning');
       return;
     }
+    const members = editingShared ? parseMembersList(editingMembers) : [];
+    if (editingShared && members.length < 2) {
+      showToast('Enter at least 2 member names separated by commas', 'warning');
+      return;
+    }
     try {
       await updateProfile(editingProfileId, {
         name: editingName.trim(),
         emoji: editingEmoji,
+        is_shared: editingShared,
+        shared_members: members,
       });
       setEditingProfileId(null);
       showToast('Profile updated successfully', 'success');
@@ -430,41 +476,63 @@ export function SettingsPage() {
   return (
     <div className="settings-page">
       <header className="settings-page-header">
-        <h2>⚙️ {t('settings.title')}</h2>
-        <p>{t('settings.subtitle')}</p>
+        <div>
+          <h1>{t('settings.title')}</h1>
+          <p>{t('settings.subtitle')}</p>
+        </div>
       </header>
 
       {/* Tabs Selector */}
-      <div className="settings-tabs">
+      <div className="settings-tabs" role="tablist" aria-label="Settings sections">
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'general'}
           className={`settings-tab ${activeTab === 'general' ? 'active' : ''}`}
           onClick={() => setActiveTab('general')}
         >
-          ⚙️ {t('settings.tabGeneral')}
+          <SettingsIcon size={15} />
+          <span>{t('settings.tabGeneral')}</span>
         </button>
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'ai'}
           className={`settings-tab ${activeTab === 'ai' ? 'active' : ''}`}
           onClick={() => setActiveTab('ai')}
         >
-          ✨ {t('settings.tabAi')}
+          <SlidersIcon size={15} />
+          <span>{t('settings.tabAi')}</span>
         </button>
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'profiles'}
           className={`settings-tab ${activeTab === 'profiles' ? 'active' : ''}`}
           onClick={() => setActiveTab('profiles')}
         >
-          👥 {t('settings.tabProfiles')}
+          <UsersIcon size={15} />
+          <span>{t('settings.tabProfiles')}</span>
         </button>
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'account'}
           className={`settings-tab ${activeTab === 'account' ? 'active' : ''}`}
           onClick={() => setActiveTab('account')}
         >
-          👤 {t('settings.tabAccount')}
+          <UserIcon size={15} />
+          <span>{t('settings.tabAccount')}</span>
         </button>
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'data'}
           className={`settings-tab ${activeTab === 'data' ? 'active' : ''}`}
           onClick={() => setActiveTab('data')}
         >
-          💾 {t('settings.tabData')}
+          <DatabaseIcon size={15} />
+          <span>{t('settings.tabData')}</span>
         </button>
       </div>
 
@@ -496,8 +564,8 @@ export function SettingsPage() {
                     onChange={(e) => setLanguage(e.target.value as 'en' | 'id')}
                     aria-label={t('settings.language')}
                   >
-                    <option value="en">🇺🇸 English (US)</option>
-                    <option value="id">🇮🇩 Bahasa Indonesia (ID)</option>
+                    <option value="en">English (US)</option>
+                    <option value="id">Bahasa Indonesia (ID)</option>
                   </select>
                 </div>
                 <div className="preference-item">
@@ -578,8 +646,8 @@ export function SettingsPage() {
                     <option value="12h">12-hour (2:30 PM)</option>
                   </select>
                 </div>
-                <button className="btn btn-primary" onClick={handleSaveDisplaySettings}>
-                  💾 Save Display Settings
+                <button type="button" className="btn btn-primary" onClick={handleSaveDisplaySettings}>
+                  Save Display Settings
                 </button>
               </div>
             </section>
@@ -657,9 +725,10 @@ export function SettingsPage() {
                         <button
                           type="button"
                           className="btn-icon-only"
+                          aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
                           onClick={() => setShowApiKey(!showApiKey)}
                         >
-                          {showApiKey ? '🙈' : '👁️'}
+                          {showApiKey ? 'Hide' : 'Show'}
                         </button>
                       </div>
                     </div>
@@ -755,11 +824,11 @@ export function SettingsPage() {
                     </div>
 
                     <div className="ai-settings-actions">
-                      <button className="btn btn-secondary" onClick={handleTestAiConnection}>
-                        🔌 Test Connection
+                      <button type="button" className="btn btn-secondary" onClick={handleTestAiConnection}>
+                        Test Connection
                       </button>
-                      <button className="btn btn-primary" onClick={handleSaveAiConfig}>
-                        💾 Save AI Settings
+                      <button type="button" className="btn btn-primary" onClick={handleSaveAiConfig}>
+                        Save AI Settings
                       </button>
                     </div>
                   </div>
@@ -798,19 +867,23 @@ export function SettingsPage() {
                         )}
                         <div className="avatar-actions">
                           <button
+                            type="button"
                             className="btn btn-secondary btn-sm"
                             onClick={() => handlePhotoUploadClick(p.id)}
                             title="Upload Avatar Image"
                           >
-                            📸 Upload
+                            <UploadIcon size={13} />
+                            <span>Upload</span>
                           </button>
                           {p.avatar_data && (
                             <button
+                              type="button"
                               className="btn btn-danger btn-sm"
                               onClick={() => handleRemovePhoto(p.id)}
+                              aria-label="Remove avatar photo"
                               title="Remove Photo"
                             >
-                              ❌
+                              <CloseIcon size={13} />
                             </button>
                           )}
                         </div>
@@ -833,6 +906,24 @@ export function SettingsPage() {
                               onChange={(e) => setEditingEmoji(e.target.value)}
                               placeholder="Emoji"
                             />
+                            <label className="profile-shared-check">
+                              <input
+                                type="checkbox"
+                                checked={editingShared}
+                                onChange={(e) => setEditingShared(e.target.checked)}
+                              />
+                              <span>Shared dual-check profile</span>
+                            </label>
+                            {editingShared && (
+                              <input
+                                type="text"
+                                className="form-input"
+                                value={editingMembers}
+                                onChange={(e) => setEditingMembers(e.target.value)}
+                                placeholder="Members (e.g. Doni, Despa)"
+                                aria-label="Shared profile members"
+                              />
+                            )}
                             <div className="profile-edit-buttons">
                               <button className="btn btn-primary btn-sm" onClick={handleSaveProfileEdit}>
                                 Save
@@ -849,23 +940,31 @@ export function SettingsPage() {
                           <>
                             <h4 className="profile-card-name">
                               {p.name} {isActive && <span className="active-tag">Active</span>}
+                              {p.is_shared && <span className="shared-tag">Shared</span>}
                             </h4>
-                            <p className="profile-card-meta">Emoji: {p.emoji}</p>
+                            <p className="profile-card-meta">
+                              {p.is_shared && p.shared_members.length > 0
+                                ? `Dual checkmarks: ${p.shared_members.join(' & ')}`
+                                : `Emoji: ${p.emoji}`}
+                            </p>
                           </>
                         )}
                       </div>
 
                       {!isEditing && (
                         <div className="profile-card-actions">
-                          <button className="btn btn-secondary btn-sm" onClick={() => handleStartEditing(p)}>
-                            ✏️ Rename / Emoji
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleStartEditing(p)}>
+                            <EditIcon size={13} />
+                            <span>Rename / Emoji</span>
                           </button>
                           {!isActive && (
                             <button
+                              type="button"
                               className="btn btn-danger btn-sm"
                               onClick={() => handleDeleteProfileClick(p.id)}
                             >
-                              🗑️ Delete
+                              <TrashIcon size={13} />
+                              <span>Delete</span>
                             </button>
                           )}
                         </div>
@@ -877,11 +976,12 @@ export function SettingsPage() {
 
               {/* Create Profile Section */}
               <div className="create-profile-section">
-                <h4>➕ Create New Profile</h4>
+                <h4>Create New Profile</h4>
                 <div className="create-profile-form">
                   <div className="form-group">
-                    <label>Profile Name</label>
+                    <label htmlFor="new-profile-name">Profile Name</label>
                     <input
+                      id="new-profile-name"
                       type="text"
                       className="form-input"
                       placeholder="e.g. Work, Health, Business"
@@ -890,17 +990,42 @@ export function SettingsPage() {
                     />
                   </div>
                   <div className="form-group">
-                    <label>Profile Emoji</label>
+                    <label htmlFor="new-profile-emoji">Profile Emoji</label>
                     <input
+                      id="new-profile-emoji"
                       type="text"
                       className="form-input emoji-input"
-                      placeholder="e.g. 💼, 🏋️"
+                      placeholder="e.g. 💼"
                       maxLength={2}
                       value={newProfileEmoji}
                       onChange={(e) => setNewProfileEmoji(e.target.value)}
                     />
                   </div>
-                  <button className="btn btn-primary" onClick={handleCreateProfile}>
+                  <div className="form-group profile-shared-group">
+                    <label className="profile-shared-check" htmlFor="new-profile-shared">
+                      <input
+                        id="new-profile-shared"
+                        type="checkbox"
+                        checked={newProfileShared}
+                        onChange={(e) => setNewProfileShared(e.target.checked)}
+                      />
+                      <span>Shared activity profile (dual checkmarks)</span>
+                    </label>
+                  </div>
+                  {newProfileShared && (
+                    <div className="form-group">
+                      <label htmlFor="new-profile-members">Members (comma-separated)</label>
+                      <input
+                        id="new-profile-members"
+                        type="text"
+                        className="form-input"
+                        placeholder="Doni, Despa"
+                        value={newProfileMembers}
+                        onChange={(e) => setNewProfileMembers(e.target.value)}
+                      />
+                    </div>
+                  )}
+                  <button type="button" className="btn btn-primary" onClick={handleCreateProfile}>
                     Create Profile
                   </button>
                 </div>
@@ -954,14 +1079,16 @@ export function SettingsPage() {
                     <option value="America/Los_Angeles">America/Los Angeles (PST/PDT)</option>
                   </select>
                 </div>
-                <button className="btn btn-primary" onClick={handleSaveAccount}>
-                  💾 Save Profile Details
+                <button type="button" className="btn btn-primary" onClick={handleSaveAccount}>
+                  Save Profile Details
                 </button>
               </div>
             </section>
 
             <section className="settings-section danger-zone">
-              <h3>⚠️ Account Actions</h3>
+              <h3>
+                <WarningIcon size={16} /> Account Actions
+              </h3>
               <div className="danger-actions">
                 <div className="danger-item">
                   <div className="danger-info">
@@ -981,17 +1108,18 @@ export function SettingsPage() {
         {activeTab === 'data' && (
           <div className="settings-tab-content active">
             <section className="settings-section">
-              <h3>📥 Export Backup Data</h3>
+              <h3>Export Backup Data</h3>
               <p className="tab-intro">
                 Download a complete backup of all goals, habits, logs, and profiles as a single JSON file.
               </p>
-              <button className="btn btn-primary" onClick={handleExportData}>
-                📥 Export All Data
+              <button type="button" className="btn btn-primary" onClick={handleExportData}>
+                <DownloadIcon size={15} />
+                <span>Export All Data</span>
               </button>
             </section>
 
             <section className="settings-section">
-              <h3>📤 Import Backup Data</h3>
+              <h3>Import Backup Data</h3>
               <p className="tab-intro">
                 Restore data from a JSON backup file. You can choose to merge or replace existing data.
               </p>
@@ -1005,10 +1133,12 @@ export function SettingsPage() {
                   style={{ display: 'none' }}
                 />
                 <button
+                  type="button"
                   className="btn btn-secondary"
                   onClick={() => document.getElementById('import-file')?.click()}
                 >
-                  📤 Choose Backup File
+                  <UploadIcon size={15} />
+                  <span>Choose Backup File</span>
                 </button>
                 {importFile && <span className="selected-file-name">{importFile.name}</span>}
               </div>
@@ -1038,7 +1168,7 @@ export function SettingsPage() {
                       Replace existing data
                     </label>
                   </div>
-                  <button className="btn btn-primary" onClick={handleImportData}>
+                  <button type="button" className="btn btn-primary" onClick={handleImportData}>
                     Import Data Now
                   </button>
                 </div>
@@ -1046,7 +1176,9 @@ export function SettingsPage() {
             </section>
 
             <section className="settings-section danger-zone">
-              <h3>⚠️ Danger Zone</h3>
+              <h3>
+                <WarningIcon size={16} /> Danger Zone
+              </h3>
               <p className="tab-intro">Irreversible data actions. Please exercise caution.</p>
               <div className="danger-actions">
                 <div className="danger-item">

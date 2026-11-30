@@ -4,6 +4,14 @@ import { useProfile } from '@/contexts/ProfileContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/components/Toast/Toast';
 import { usePomodoro, TimerMode } from '@/contexts/PomodoroContext';
+import {
+  SettingsIcon,
+  PlayIcon,
+  PauseIcon,
+  SkipIcon,
+  ResetIcon,
+  CloseIcon,
+} from '@/components/Icons/Icons';
 import './PomodoroPage.css';
 
 type TaskSource = 'custom' | 'goal' | 'timeblock';
@@ -125,6 +133,7 @@ export function PomodoroPage() {
   const [goals, setGoals] = useState<AnnualGoal[]>([]);
   const [timeBlocks, setTimeBlocks] = useState<TimeBlock[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const today = toDateKey(new Date());
   const weekStartDate = getWeekStart(new Date());
@@ -218,6 +227,7 @@ export function PomodoroPage() {
   const loadData = useCallback(async () => {
     if (!activeProfile) return;
     setIsLoading(true);
+    setLoadError('');
     try {
       const [nextToday, nextWeek, nextGoals, nextBlocks] = await Promise.all([
         dataService.getPomodoroSessions(today),
@@ -231,15 +241,25 @@ export function PomodoroPage() {
       setTimeBlocks(nextBlocks || []);
     } catch (error) {
       console.error('Failed to load pomodoro data:', error);
-      showToast('Failed to load Pomodoro data', 'error');
+      setLoadError(t('common.loadError'));
+      showToast(t('common.loadError'), 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [activeProfile, showToast, today, weekEnd, weekStart]);
+  }, [activeProfile, showToast, t, today, weekEnd, weekStart]);
 
   useEffect(() => {
     loadData();
   }, [loadData, isRunning]);
+
+  useEffect(() => {
+    if (!showSettingsModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSettingsModal(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [showSettingsModal]);
 
   const handleToggleTimer = () => {
     if (isRunning && !isPaused) {
@@ -302,10 +322,11 @@ export function PomodoroPage() {
       {/* Page Header */}
       <header className="pomodoro-header">
         <div>
-          <h2>{t('pomodoro.title')}</h2>
+          <h1>{t('pomodoro.title')}</h1>
           <p>{t('pomodoro.subtitle')}</p>
         </div>
         <button
+          type="button"
           className="btn-secondary"
           onClick={() => {
             setFormFocusDur(settings.focusDuration);
@@ -318,9 +339,19 @@ export function PomodoroPage() {
             setShowSettingsModal(true);
           }}
         >
-          ⚙️ {t('pomodoro.settings')}
+          <SettingsIcon size={15} />
+          <span>{t('pomodoro.settings')}</span>
         </button>
       </header>
+
+      {loadError && (
+        <div className="sm-error-banner" role="alert">
+          <span>{loadError}</span>
+          <button type="button" className="btn-secondary btn-sm" onClick={loadData}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
 
       {/* Main Layout Grid */}
       <div className="pomodoro-layout-react">
@@ -393,23 +424,23 @@ export function PomodoroPage() {
         </aside>
 
         {/* Right / Primary Timer and Controls Section */}
-        <main className="pomodoro-main">
+        <div className="pomodoro-main">
           {/* Top Metric Cards */}
           <section className="pomodoro-stats-grid" aria-label="Pomodoro statistics">
             <div>
-              <strong>{completedToday.length}</strong>
+              <strong className="tabular-nums">{completedToday.length}</strong>
               <span>Today</span>
             </div>
             <div>
-              <strong>{completedThisWeek.length}</strong>
+              <strong className="tabular-nums">{completedThisWeek.length}</strong>
               <span>This Week</span>
             </div>
             <div>
-              <strong>{Math.round((totalFocusMinutes / 60) * 10) / 10}h</strong>
+              <strong className="tabular-nums">{Math.round((totalFocusMinutes / 60) * 10) / 10}h</strong>
               <span>Focus Time</span>
             </div>
             <div>
-              <strong>{dayStreak}</strong>
+              <strong className="tabular-nums">{dayStreak}</strong>
               <span>Day Streak</span>
             </div>
           </section>
@@ -417,9 +448,12 @@ export function PomodoroPage() {
           {/* Central Timer Card */}
           <section className="pomodoro-timer-card">
             {/* Mode Switcher Tabs */}
-            <div className="pomodoro-mode-switch">
+            <div className="pomodoro-mode-switch" role="tablist" aria-label="Timer mode">
               {(['focus', 'shortBreak', 'longBreak'] as const).map((item) => (
                 <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === item}
                   key={item}
                   className={`pomodoro-mode-btn ${mode === item ? 'active' : ''}`}
                   onClick={() => setMode(item)}
@@ -444,31 +478,49 @@ export function PomodoroPage() {
               </svg>
               <div className="timer-face">
                 <span>{modeLabel(mode)}</span>
-                <h2>{formatTime(timeRemaining)}</h2>
-                <small>Session {sessionCount + 1} of {settings.sessionsBeforeLongBreak}</small>
+                <div className="timer-digits">{formatTime(timeRemaining)}</div>
+                <small className="tabular-nums">Session {sessionCount + 1} of {settings.sessionsBeforeLongBreak}</small>
               </div>
             </div>
 
             {/* Primary Action Buttons */}
             <div className="pomodoro-timer-controls">
               <button
+                type="button"
                 className={`btn-primary pomodoro-btn-primary ${isRunning && !isPaused ? 'running' : ''}`}
                 onClick={handleToggleTimer}
               >
-                {isRunning && !isPaused ? '⏸ Pause' : isPaused ? '▶ Resume' : '▶ Start Focus'}
+                {isRunning && !isPaused ? (
+                  <>
+                    <PauseIcon size={15} />
+                    <span>{t('pomodoro.pause')}</span>
+                  </>
+                ) : isPaused ? (
+                  <>
+                    <PlayIcon size={15} />
+                    <span>{t('pomodoro.resume')}</span>
+                  </>
+                ) : (
+                  <>
+                    <PlayIcon size={15} />
+                    <span>{t('pomodoro.start')}</span>
+                  </>
+                )}
               </button>
-              <button className="btn-secondary" onClick={skipPhase} title="Skip to next phase">
-                ⏭ Skip
+              <button type="button" className="btn-secondary" onClick={skipPhase} title="Skip to next phase">
+                <SkipIcon size={15} />
+                <span>{t('pomodoro.skip')}</span>
               </button>
-              <button className="btn-secondary" onClick={resetTimer} title="Reset timer">
-                ↺ Reset
+              <button type="button" className="btn-secondary" onClick={resetTimer} title="Reset timer">
+                <ResetIcon size={15} />
+                <span>{t('pomodoro.reset')}</span>
               </button>
             </div>
 
             {/* Break Suggestion Banner */}
             {breakSuggestion && (
               <div className="pomodoro-break-banner">
-                <span>💡 {breakSuggestion}</span>
+                <span>{breakSuggestion}</span>
               </div>
             )}
 
@@ -476,18 +528,21 @@ export function PomodoroPage() {
             <div className="pomodoro-task-section">
               <div className="pomodoro-source-toggle">
                 <button
+                  type="button"
                   className={taskSource === 'custom' ? 'active' : ''}
                   onClick={() => handleTaskSourceChange('custom')}
                 >
                   Custom Task
                 </button>
                 <button
+                  type="button"
                   className={taskSource === 'goal' ? 'active' : ''}
                   onClick={() => handleTaskSourceChange('goal')}
                 >
                   Annual Goal
                 </button>
                 <button
+                  type="button"
                   className={taskSource === 'timeblock' ? 'active' : ''}
                   onClick={() => handleTaskSourceChange('timeblock')}
                 >
@@ -498,38 +553,41 @@ export function PomodoroPage() {
               {taskSource === 'custom' ? (
                 <input
                   type="text"
+                  aria-label="Focus task description"
                   value={currentTask}
                   onChange={(e) => setTask(e.target.value, null, null)}
                   placeholder="What are you working on in this focus block?"
                 />
               ) : taskSource === 'goal' ? (
                 <select
+                  aria-label="Select annual goal"
                   value={linkedGoalId || linkedItem}
                   onChange={(e) => handleLinkedItemChange(e.target.value)}
                 >
                   <option value="">Select an annual goal...</option>
                   {goals.map((goal) => (
                     <option key={goal.id} value={goal.id}>
-                      🎯 {goal.title || goal.goal_text || 'Goal'}
+                      {goal.title || goal.goal_text || 'Goal'}
                     </option>
                   ))}
                 </select>
               ) : (
                 <select
+                  aria-label="Select today's time block"
                   value={linkedTimeBlockId || linkedItem}
                   onChange={(e) => handleLinkedItemChange(e.target.value)}
                 >
                   <option value="">Select a time block today...</option>
                   {timeBlocks.map((block) => (
                     <option key={block.id} value={block.id}>
-                      🕒 {block.start_time} - {block.end_time}: {block.activity || block.title || 'Block'}
+                      {block.start_time} - {block.end_time}: {block.activity || block.title || 'Block'}
                     </option>
                   ))}
                 </select>
               )}
             </div>
           </section>
-        </main>
+        </div>
       </div>
 
       {/* Settings Modal */}
@@ -539,12 +597,18 @@ export function PomodoroPage() {
             className="planner-modal pomodoro-settings-modal"
             role="dialog"
             aria-modal="true"
+            aria-label="Pomodoro Settings"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="planner-card-header">
               <h3>Pomodoro Settings</h3>
-              <button className="planner-danger" onClick={() => setShowSettingsModal(false)}>
-                ×
+              <button
+                type="button"
+                className="planner-danger"
+                aria-label="Close settings"
+                onClick={() => setShowSettingsModal(false)}
+              >
+                <CloseIcon size={15} />
               </button>
             </div>
 

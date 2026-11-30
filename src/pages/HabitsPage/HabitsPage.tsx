@@ -3,6 +3,15 @@ import dataService from '@/services/DataService';
 import { useProfile } from '@/contexts/ProfileContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/components/Toast/Toast';
+import { DailyRoutineViews, type DailySubView } from './DailyRoutineViews';
+import {
+  DAY_ZONES,
+  type DayZone,
+  type DailyTargetItem,
+  formatTimeShort,
+  getMemberCompletionMap,
+  isScheduledForDate,
+} from '@/utils/routineHelpers';
 import './HabitsPage.css';
 
 type HabitTab = 'daily' | 'weekly' | 'wellness' | 'challenges';
@@ -37,6 +46,12 @@ interface DailyHabit {
   habit_name: string;
   order_index?: number;
   is_active?: boolean;
+  day_zone?: DayZone | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  days_of_week?: number[] | null;
+  target_count?: number | null;
+  target_unit?: string | null;
 }
 
 interface WeeklyHabit {
@@ -52,6 +67,8 @@ interface HabitCompletion {
   date: string;
   completed?: boolean;
   notes?: string | null;
+  count_value?: number | null;
+  member_completions?: Record<string, boolean> | null;
 }
 
 interface MoodEntry {
@@ -151,12 +168,16 @@ export function HabitsPage() {
   const [year, setYear] = useState(now.getFullYear());
   const [monthIndex, setMonthIndex] = useState(now.getMonth());
   const [activeTab, setActiveTab] = useState<HabitTab>('daily');
+  const [dailySubView, setDailySubView] = useState<DailySubView>('zones');
+  const [routineDate, setRoutineDate] = useState(toDateKey(now));
+  const [zoneFilter, setZoneFilter] = useState<'all' | DayZone | 'unassigned'>('all');
   const [filter, setFilter] = useState<HabitFilter>('all');
   const [gridMode, setGridMode] = useState<GridMode>('checklist');
   const [selectedChartHabitId, setSelectedChartHabitId] = useState('');
 
   const [dailyHabits, setDailyHabits] = useState<DailyHabit[]>([]);
   const [dailyCompletions, setDailyCompletions] = useState<HabitCompletion[]>([]);
+  const [dailyTargets, setDailyTargets] = useState<DailyTargetItem[]>([]);
   const [weeklyHabits, setWeeklyHabits] = useState<WeeklyHabit[]>([]);
   const [weeklyCompletions, setWeeklyCompletions] = useState<HabitCompletion[]>([]);
   const [moodEntries, setMoodEntries] = useState<MoodEntry[]>([]);
@@ -174,6 +195,7 @@ export function HabitsPage() {
   const [waterGoal, setWaterGoal] = useState(8);
   const [waterGlasses, setWaterGlasses] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   // ---- Challenges state ----
@@ -235,6 +257,7 @@ export function HabitsPage() {
     if (!activeProfile || !startDate || !endDate) return;
 
     setIsLoading(true);
+    setLoadError('');
     try {
       const [
         nextDailyHabits,
@@ -244,6 +267,7 @@ export function HabitsPage() {
         nextMoodEntries,
         nextSleepEntries,
         nextWaterEntries,
+        nextDailyTargets,
       ] = await Promise.all([
         dataService.getDailyHabits(),
         dataService.getWeeklyHabits(),
@@ -252,6 +276,7 @@ export function HabitsPage() {
         dataService.getMoodEntries(startDate, endDate),
         dataService.getSleepEntries(startDate, endDate),
         dataService.getWaterEntries(startDate, endDate),
+        dataService.getDailyTargets().catch(() => []),
       ]);
 
       setDailyHabits(nextDailyHabits);
@@ -261,17 +286,32 @@ export function HabitsPage() {
       setMoodEntries(nextMoodEntries);
       setSleepEntries(nextSleepEntries);
       setWaterEntries(nextWaterEntries);
+      setDailyTargets(nextDailyTargets);
+
+      // Default sleep form targets from Target Harian if set
+      const wakeTarget = nextDailyTargets.find((item: any) => item.target_type === 'sleep_wake' && item.target_time);
+      const bedTarget = nextDailyTargets.find((item: any) => item.target_type === 'sleep_bed' && item.target_time);
+      if (bedTarget?.target_time) setBedtime(formatTimeShort(bedTarget.target_time));
+      if (wakeTarget?.target_time) setWakeTime(formatTimeShort(wakeTarget.target_time));
+
+      // Default to Day Zones when profile is shared or has zoned habits; otherwise Matrix
+      const hasZones = nextDailyHabits.some((h: DailyHabit) => Boolean(h.day_zone));
+      setDailySubView((prev) => {
+        if (prev === 'timeblocks') return prev;
+        return activeProfile.is_shared || hasZones ? 'zones' : 'matrix';
+      });
 
       if (!selectedChartHabitId && nextDailyHabits.length > 0) {
         setSelectedChartHabitId(nextDailyHabits[0].id);
       }
     } catch (error) {
       console.error('Failed to load habits view:', error);
-      showToast('Failed to load habits data', 'error');
+      setLoadError(t('common.loadError'));
+      showToast(t('common.loadError'), 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [activeProfile, endDate, selectedChartHabitId, showToast, startDate]);
+  }, [activeProfile, endDate, selectedChartHabitId, showToast, startDate, t]);
 
   useEffect(() => {
     loadData();
@@ -409,6 +449,14 @@ export function HabitsPage() {
 
   const filteredDailyHabits = useMemo(() => {
     return dailyHabits.filter((habit) => {
+      if (zoneFilter !== 'all') {
+        if (zoneFilter === 'unassigned') {
+          if (habit.day_zone) return false;
+        } else if (habit.day_zone !== zoneFilter) {
+          return false;
+        }
+      }
+
       const todayCompletion = dailyCompletionMap.get(
         completionKey(habit.id, todayKey)
       );
@@ -419,7 +467,7 @@ export function HabitsPage() {
       if (filter === 'streak') return Boolean(stat && stat.currentStreak > 0);
       return true;
     });
-  }, [dailyCompletionMap, dailyHabits, dailyStats, filter, todayKey]);
+  }, [dailyCompletionMap, dailyHabits, dailyStats, filter, todayKey, zoneFilter]);
 
   const totalPoints = useMemo(() => {
     const dailyPoints = dailyCompletions.filter((item) => item.completed).length * 10;
@@ -495,8 +543,8 @@ export function HabitsPage() {
   };
 
   const addDailyHabit = async () => {
-    if (dailyHabits.length >= 30) {
-      showToast('Daily habits are limited to 30', 'warning');
+    if (dailyHabits.length >= 60) {
+      showToast('Daily habits are limited to 60', 'warning');
       return;
     }
 
@@ -513,6 +561,193 @@ export function HabitsPage() {
     } catch (error) {
       console.error('Failed to add daily habit:', error);
       showToast('Failed to add habit', 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const addZoneHabit = async (payload: {
+    habit_name: string;
+    day_zone: DayZone;
+    start_time: string;
+    end_time: string;
+  }) => {
+    if (dailyHabits.length >= 60) {
+      showToast('Daily habits are limited to 60', 'warning');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const habit = await dataService.createDailyHabit({
+        habit_name: payload.habit_name,
+        day_zone: payload.day_zone,
+        start_time: payload.start_time || null,
+        end_time: payload.end_time || null,
+        order_index: dailyHabits.length + 1,
+        is_active: true,
+      });
+      setDailyHabits((prev) => [...prev, habit]);
+      showToast('Routine item added', 'success');
+    } catch (error) {
+      console.error('Failed to add routine item:', error);
+      showToast('Failed to add routine item', 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const updateHabitMeta = async (
+    habitId: string,
+    updates: Partial<Pick<DailyHabit, 'habit_name' | 'day_zone' | 'start_time' | 'end_time' | 'days_of_week'>>
+  ) => {
+    setDailyHabits((prev) =>
+      prev.map((h) => (h.id === habitId ? { ...h, ...updates } : h))
+    );
+    try {
+      await dataService.updateDailyHabit(habitId, updates);
+      showToast('Routine updated', 'success');
+    } catch (error) {
+      console.error('Failed to update routine metadata:', error);
+      showToast('Failed to update routine', 'error');
+      loadData();
+    }
+  };
+
+  const toggleMemberCompletion = async (
+    habitId: string,
+    date: string,
+    member: string
+  ) => {
+    const members = activeProfile?.shared_members || [];
+    const existing = dailyCompletions.find(
+      (item) => item.habit_id === habitId && item.date === date
+    );
+    const currentMap = getMemberCompletionMap(existing);
+    const nextMap = { ...currentMap, [member]: !currentMap[member] };
+    const nextCompleted =
+      members.length > 0
+        ? members.every((m) => Boolean(nextMap[m]))
+        : Object.values(nextMap).some(Boolean);
+
+    const previous = dailyCompletions;
+    setDailyCompletions((prev) => {
+      if (existing) {
+        return prev.map((item) =>
+          item.habit_id === habitId && item.date === date
+            ? { ...item, completed: nextCompleted, member_completions: nextMap }
+            : item
+        );
+      }
+      return [
+        ...prev,
+        { habit_id: habitId, date, completed: nextCompleted, member_completions: nextMap },
+      ];
+    });
+
+    try {
+      await dataService.toggleDailyHabitCompletion(habitId, date, nextCompleted, {
+        member_completions: nextMap,
+      });
+    } catch (error) {
+      console.error('Failed to toggle dual completion:', error);
+      setDailyCompletions(previous);
+      showToast('Failed to update checkmark', 'error');
+    }
+  };
+
+  const addDailyTarget = async (title: string) => {
+    setIsSaving(true);
+    try {
+      const created = await dataService.createDailyTarget({
+        title,
+        target_type: 'rule',
+        order_index: dailyTargets.length + 1,
+      });
+      setDailyTargets((prev) => [...prev, created]);
+      showToast('Daily target added', 'success');
+    } catch (error) {
+      console.error('Failed to add daily target:', error);
+      showToast('Failed to add daily target', 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const deleteDailyTarget = async (id: string) => {
+    const prev = dailyTargets;
+    setDailyTargets((items) => items.filter((item) => item.id !== id));
+    try {
+      await dataService.deleteDailyTarget(id);
+      showToast('Target removed', 'success');
+    } catch (error) {
+      console.error('Failed to remove daily target:', error);
+      setDailyTargets(prev);
+      showToast('Failed to remove target', 'error');
+    }
+  };
+
+  const loadDespaDoniPreset = async () => {
+    setIsSaving(true);
+    try {
+      const result = await dataService.seedDespaDoniRoutine();
+      await loadData();
+      setDailySubView('zones');
+      if (result.habitsCreated === 0 && result.targetsCreated === 0) {
+        showToast('Routine and targets are already loaded for this profile', 'info');
+      } else {
+        showToast(
+          `Loaded ${result.habitsCreated} routine items and ${result.targetsCreated} targets`,
+          'success'
+        );
+      }
+    } catch (error) {
+      console.error('Failed to load routine preset:', error);
+      showToast('Failed to load routine preset', 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const syncRoutineToWeekly = async (dateKey: string) => {
+    setIsSaving(true);
+    try {
+      const scheduled = dailyHabits.filter(
+        (h) => Boolean(h.start_time) && isScheduledForDate(h.days_of_week, dateKey)
+      );
+      const existingBlocks = await dataService.getTimeBlocks(dateKey);
+      const existingKeys = new Set(
+        existingBlocks.map(
+          (b: any) => `${formatTimeShort(b.start_time)}::${(b.activity || '').trim().toLowerCase()}`
+        )
+      );
+
+      let added = 0;
+      for (const h of scheduled) {
+        const start = formatTimeShort(h.start_time);
+        const end = formatTimeShort(h.end_time) || start;
+        const key = `${start}::${h.habit_name.trim().toLowerCase()}`;
+        if (!existingKeys.has(key)) {
+          await dataService.createTimeBlock({
+            date: dateKey,
+            start_time: start,
+            end_time: end,
+            activity: h.habit_name,
+            category: 'Personal',
+            notes: h.day_zone ? `Routine (${h.day_zone})` : 'Routine',
+          });
+          existingKeys.add(key);
+          added++;
+        }
+      }
+      showToast(
+        added > 0
+          ? `Copied ${added} routine blocks to Weekly (${dateKey})`
+          : 'All routine blocks already exist on that date',
+        added > 0 ? 'success' : 'info'
+      );
+    } catch (error) {
+      console.error('Failed to sync routine to weekly:', error);
+      showToast('Failed to copy blocks to Weekly', 'error');
     } finally {
       setIsSaving(false);
     }
@@ -916,26 +1151,42 @@ export function HabitsPage() {
   return (
     <div className="habits-page">
       <header className="habits-page__header">
-        <div className="month-year-selector" role="group" aria-label="Month navigation">
-          <button className="nav-btn" onClick={() => changeMonth(-1)} aria-label="Previous month">
-            &lt;
-          </button>
-          <h2>{monthLabel}</h2>
-          <button className="nav-btn" onClick={() => changeMonth(1)} aria-label="Next month">
-            &gt;
-          </button>
-          <button className="btn-today" onClick={goToCurrentMonth}>
-            {t('habits.jumpToday')}
-          </button>
+        <div className="habits-page__title-group">
+          <h1>{t('habits.title')}</h1>
+          <p>{t('habits.subtitle')}</p>
         </div>
 
-        <div className="habits-xp" aria-label="Habit points">
-          <span className="habits-xp__value">{totalPoints}</span>
-          <span className="habits-xp__label">XP</span>
+        <div className="planner-header-actions">
+          <div className="month-year-selector" role="group" aria-label="Month navigation">
+            <button type="button" className="nav-btn" onClick={() => changeMonth(-1)} aria-label="Previous month">
+              &lt;
+            </button>
+            <span className="tabular-nums">{monthLabel}</span>
+            <button type="button" className="nav-btn" onClick={() => changeMonth(1)} aria-label="Next month">
+              &gt;
+            </button>
+            <button type="button" className="btn-today" onClick={goToCurrentMonth}>
+              {t('habits.jumpToday')}
+            </button>
+          </div>
+
+          <div className="habits-xp tabular-nums" aria-label="Habit points">
+            <span className="habits-xp__value">{totalPoints}</span>
+            <span className="habits-xp__label">XP</span>
+          </div>
         </div>
       </header>
 
-      <nav className="habits-tabs" aria-label="Habit sections">
+      {loadError && (
+        <div className="sm-error-banner" role="alert">
+          <span>{loadError}</span>
+          <button type="button" className="btn-secondary btn-sm" onClick={loadData}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
+
+      <div className="habits-tabs" role="tablist" aria-label="Habit sections">
         {([
           ['daily', t('habits.dailyTab')],
           ['weekly', t('habits.weeklyTab')],
@@ -943,6 +1194,9 @@ export function HabitsPage() {
           ['challenges', t('habits.challengesTab')],
         ] as [HabitTab, string][]).map(([tab, label]) => (
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
             key={tab}
             className={`habits-tab ${activeTab === tab ? 'active' : ''}`}
             onClick={() => setActiveTab(tab)}
@@ -950,14 +1204,65 @@ export function HabitsPage() {
             {label}
           </button>
         ))}
-      </nav>
+      </div>
 
       {activeTab === 'daily' && (
+        <div className="daily-habits-section">
+          <div className="daily-subview-bar" role="tablist" aria-label="Daily habits display mode">
+            {([
+              ['zones', t('habits.viewDayZones')],
+              ['timeblocks', t('habits.viewTimeBlocks')],
+              ['matrix', t('habits.viewMatrix')],
+            ] as Array<[DailySubView, string]>).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                role="tab"
+                aria-selected={dailySubView === mode}
+                className={`daily-subview-btn ${dailySubView === mode ? 'active' : ''}`}
+                onClick={() => setDailySubView(mode)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {dailySubView !== 'matrix' ? (
+            <DailyRoutineViews
+              subView={dailySubView}
+              selectedDate={routineDate}
+              onChangeDate={(nextDate) => {
+                setRoutineDate(nextDate);
+                const [y, m] = nextDate.split('-').map(Number);
+                if (y && m && (y !== year || m - 1 !== monthIndex)) {
+                  setYear(y);
+                  setMonthIndex(m - 1);
+                }
+              }}
+              todayKey={todayKey}
+              habits={dailyHabits}
+              completionMap={dailyCompletionMap}
+              targets={dailyTargets}
+              isShared={Boolean(activeProfile?.is_shared)}
+              sharedMembers={activeProfile?.shared_members || []}
+              isSaving={isSaving}
+              t={t}
+              onToggleSingle={toggleDailyCompletion}
+              onToggleMember={toggleMemberCompletion}
+              onAddZoneHabit={addZoneHabit}
+              onUpdateHabitMeta={updateHabitMeta}
+              onDeleteHabit={deleteDailyHabit}
+              onAddTarget={addDailyTarget}
+              onDeleteTarget={deleteDailyTarget}
+              onLoadPreset={loadDespaDoniPreset}
+              onSyncToWeekly={syncRoutineToWeekly}
+            />
+          ) : (
         <section className="habits-layout" aria-label="Daily habits">
           <aside className="habits-panel habits-panel--list">
             <div className="panel-heading">
               <h3>Daily Habits</h3>
-              <span>{dailyHabits.length}/30</span>
+              <span>{dailyHabits.length}/60</span>
             </div>
 
             <div className="habits-controls">
@@ -971,6 +1276,21 @@ export function HabitsPage() {
                 <option value="completed">Done today</option>
                 <option value="incomplete">Open today</option>
                 <option value="streak">Streak</option>
+              </select>
+
+              <select
+                className="form-select"
+                value={zoneFilter}
+                onChange={(event) => setZoneFilter(event.currentTarget.value as 'all' | DayZone | 'unassigned')}
+                aria-label="Filter by day zone"
+              >
+                <option value="all">All Zones</option>
+                {DAY_ZONES.map((z) => (
+                  <option key={z.key} value={z.key}>
+                    {t(z.labelKey)}
+                  </option>
+                ))}
+                <option value="unassigned">{t('habits.zoneGeneral')}</option>
               </select>
 
               <div className="segmented-control" aria-label="Grid mode">
@@ -1166,6 +1486,8 @@ export function HabitsPage() {
             </div>
           </aside>
         </section>
+          )}
+        </div>
       )}
 
       {activeTab === 'weekly' && (

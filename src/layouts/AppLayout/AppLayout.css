@@ -1,5 +1,5 @@
-/* AppLayout styling — inherits from legacy main.css layout */
+/* AppLayout styling: inherits design-system tokens */
 
 .view-container {
-  min-height: calc(100vh - 130px);
+  min-height: calc(100dvh - 130px);
 }
