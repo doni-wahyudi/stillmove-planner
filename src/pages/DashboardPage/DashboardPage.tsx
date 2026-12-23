@@ -245,11 +245,23 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="dashboard-header-actions">
-          <button type="button" className="btn-secondary" onClick={load}>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={load}
+            aria-label={t('common.refresh')}
+            title={t('common.refresh')}
+          >
             <RefreshIcon size={15} />
             <span>{t('common.refresh')}</span>
           </button>
-          <button type="button" className="btn-secondary" onClick={() => setShowSettings(true)}>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setShowSettings(true)}
+            aria-label={t('dashboard.widgets')}
+            title={t('dashboard.widgets')}
+          >
             <SlidersIcon size={15} />
             <span>{t('dashboard.widgets')}</span>
           </button>

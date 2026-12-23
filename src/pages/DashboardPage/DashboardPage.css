@@ -216,7 +216,7 @@
 
 /* Today's Routine Widget */
 .dashboard-widget--routine {
-  grid-column: span 2;
+  grid-column: span 4;
 }
 
 .dashboard-routine-box {
@@ -337,7 +337,7 @@
 
 @media (max-width: 900px) {
   .dashboard-widget--routine {
-    grid-column: span 1;
+    grid-column: span 6;
   }
 
   .dashboard-routine-row {
@@ -347,5 +347,154 @@
 
   .dashboard-member-pill {
     min-height: 38px;
+  }
+}
+
+/* ==========================================================================
+   Mobile dashboard layout
+   Compact header, overview strip first, reordered widgets, tighter cards
+   ========================================================================== */
+@media (max-width: 640px) {
+  .dashboard-view .dashboard-grid-rich {
+    gap: 12px;
+  }
+
+  .dashboard-view .dashboard-widget {
+    grid-column: 1 / -1 !important;
+  }
+
+  .dashboard-view .dashboard-header {
+    flex-direction: row;
+    align-items: center;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    gap: 10px;
+  }
+
+  .dashboard-view .dashboard-header > div:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .dashboard-view .dashboard-header h1 {
+    font-size: 1.2rem !important;
+    line-height: 1.25 !important;
+  }
+
+  .dashboard-view .dashboard-header p {
+    font-size: 0.8125rem !important;
+  }
+
+  .dashboard-view .dashboard-header-actions {
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .dashboard-view .dashboard-header-actions .btn-secondary {
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+
+  .dashboard-view .dashboard-header-actions .btn-secondary span {
+    display: none;
+  }
+
+  .dashboard-view .dashboard-widget {
+    min-height: 0;
+    padding: 14px;
+  }
+
+  .dashboard-view .dashboard-widget-header {
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+
+  /* Widget order: overview first, then today's actions, then the rest */
+  .dashboard-view .dashboard-widget--stats { order: 1; }
+  .dashboard-view .dashboard-widget--routine { order: 2; }
+  .dashboard-view .dashboard-widget--today { order: 3; }
+  .dashboard-view .dashboard-widget--actions { order: 4; }
+  .dashboard-view .dashboard-widget--goals { order: 5; }
+  .dashboard-view .dashboard-widget--kanban { order: 6; }
+  .dashboard-view .dashboard-widget--calendar { order: 7; }
+  .dashboard-view .dashboard-widget--challenges { order: 8; }
+
+  /* Overview: borderless 4-up stat strip */
+  .dashboard-view .dashboard-widget--stats {
+    padding: 0;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .dashboard-view .dashboard-widget--stats .dashboard-widget-header {
+    display: none;
+  }
+
+  .dashboard-view .dashboard-stat-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dashboard-view .dashboard-stat-list div {
+    padding: 10px 6px;
+    text-align: center;
+    justify-items: center;
+    gap: 2px;
+  }
+
+  .dashboard-view .dashboard-stat-list strong {
+    font-size: 1.2rem;
+  }
+
+  .dashboard-view .dashboard-stat-list span {
+    font-size: 0.66rem;
+    line-height: 1.2;
+    font-weight: 600;
+  }
+
+  /* Quick actions: single compact row */
+  .dashboard-view .dashboard-quick-actions {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .dashboard-view .dashboard-quick-actions button {
+    min-height: 44px;
+    padding: 6px 4px;
+    font-size: 0.72rem;
+    line-height: 1.15;
+  }
+
+  /* Compact mini calendar */
+  .dashboard-view .dashboard-calendar {
+    gap: 4px;
+  }
+
+  .dashboard-view .dashboard-calendar button {
+    min-height: 38px;
+    font-size: 0.82rem;
+  }
+
+  .dashboard-view .dashboard-calendar-nav {
+    margin-bottom: 8px;
+  }
+
+  /* Smaller empty-state boxes */
+  .dashboard-view .sm-empty-state {
+    padding: 14px 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  .dashboard-view .dashboard-header h1 {
+    font-size: 1.1rem !important;
+  }
+
+  .dashboard-view .dashboard-header p {
+    font-size: 0.76rem !important;
   }
 }
