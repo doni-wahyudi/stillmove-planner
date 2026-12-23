@@ -1,11 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import dataService from '@/services/DataService';
 import { useProfile } from '@/contexts/ProfileContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/components/Toast/Toast';
 import { Modal } from '@/components/Modal/Modal';
-import { RefreshIcon, SlidersIcon } from '@/components/Icons/Icons';
+import {
+  RefreshIcon,
+  SlidersIcon,
+  CalendarWeekIcon,
+  CalendarMonthIcon,
+  TargetIcon,
+  CheckCircleIcon,
+  ListChecksIcon,
+  KanbanIcon,
+  CalendarEventIcon,
+  PenToolIcon,
+  TimerIcon,
+  PackageIcon,
+  SettingsIcon,
+} from '@/components/Icons/Icons';
 import {
   DAY_ZONES,
   type DayZone,
@@ -28,6 +42,20 @@ const weekStart = () => {
   return dateKey(date);
 };
 
+const MODULE_SHORTCUTS: { path: string; Icon: ComponentType<{ size?: number }>; labelKey: string }[] = [
+  { path: '/weekly', Icon: CalendarWeekIcon, labelKey: 'nav.weekly' },
+  { path: '/monthly', Icon: CalendarMonthIcon, labelKey: 'nav.monthly' },
+  { path: '/annual', Icon: TargetIcon, labelKey: 'nav.annual' },
+  { path: '/habits', Icon: CheckCircleIcon, labelKey: 'nav.habits' },
+  { path: '/action-plan', Icon: ListChecksIcon, labelKey: 'nav.actionPlan' },
+  { path: '/kanban', Icon: KanbanIcon, labelKey: 'nav.kanban' },
+  { path: '/events', Icon: CalendarEventIcon, labelKey: 'nav.events' },
+  { path: '/canvas', Icon: PenToolIcon, labelKey: 'nav.canvas' },
+  { path: '/pomodoro', Icon: TimerIcon, labelKey: 'nav.pomodoro' },
+  { path: '/pantry', Icon: PackageIcon, labelKey: 'nav.pantry' },
+  { path: '/settings', Icon: SettingsIcon, labelKey: 'nav.settings' },
+];
+
 export function DashboardPage() {
   const { activeProfile } = useProfile();
   const { language, t } = useLanguage();
@@ -39,7 +67,7 @@ export function DashboardPage() {
     { id: 'today', titleKey: 'dashboard.todayHabits' },
     { id: 'goals', titleKey: 'dashboard.goalsSummary' },
     { id: 'kanban', titleKey: 'dashboard.kanbanCards' },
-    { id: 'actions', titleKey: 'nav.actionPlan' },
+    { id: 'actions', titleKey: 'dashboard.shortcuts' },
     { id: 'calendar', titleKey: 'monthly.title' },
     { id: 'challenges', titleKey: 'habits.challengesTab' },
     { id: 'stats', titleKey: 'common.overview' },
@@ -434,19 +462,18 @@ export function DashboardPage() {
 
         {widget(
           'actions',
-          <div className="dashboard-quick-actions">
-            <button type="button" onClick={() => navigate('/pomodoro')}>
-              {t('nav.pomodoro')}
-            </button>
-            <button type="button" onClick={() => navigate('/habits')}>
-              {t('nav.habits')}
-            </button>
-            <button type="button" onClick={() => navigate('/kanban')}>
-              {t('nav.kanban')}
-            </button>
-            <button type="button" onClick={() => navigate('/events')}>
-              {t('nav.events')}
-            </button>
+          <div className="dashboard-module-grid">
+            {MODULE_SHORTCUTS.map(({ path, Icon, labelKey }) => {
+              const label = t(labelKey);
+              return (
+                <Link key={path} to={path} className="dashboard-module-tile" aria-label={label}>
+                  <span className="dashboard-module-icon">
+                    <Icon size={20} />
+                  </span>
+                  <span className="dashboard-module-label">{label}</span>
+                </Link>
+              );
+            })}
           </div>
         )}
 

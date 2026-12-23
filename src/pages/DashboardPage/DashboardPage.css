@@ -69,30 +69,50 @@
   background: var(--status-success);
 }
 
-.dashboard-quick-actions {
+.dashboard-module-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.dashboard-quick-actions button {
-  min-height: 48px;
-  padding: 8px 12px;
+.dashboard-module-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 10px 6px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  color: var(--text-primary);
   background: var(--bg-elevated);
-  font-family: var(--font-body);
-  font-weight: 600;
-  font-size: 0.875rem;
+  color: var(--text-primary);
+  text-decoration: none;
+  text-align: center;
   transition:
     background var(--dur-fast, 140ms) ease,
-    border-color var(--dur-fast, 140ms) ease;
+    border-color var(--dur-fast, 140ms) ease,
+    transform var(--dur-fast, 140ms) var(--ease-spring, ease);
 }
 
-.dashboard-quick-actions button:hover {
+.dashboard-module-tile:hover {
   background: var(--bg-hover);
   border-color: var(--accent-primary);
+}
+
+.dashboard-module-tile:active {
+  transform: scale(0.97);
+}
+
+.dashboard-module-icon {
+  display: inline-flex;
+  color: var(--accent-primary);
+}
+
+.dashboard-module-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .dashboard-calendar-nav {
@@ -456,17 +476,19 @@
     font-weight: 600;
   }
 
-  /* Quick actions: single compact row */
-  .dashboard-view .dashboard-quick-actions {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Module shortcuts: compact 4-up icon grid */
+  .dashboard-view .dashboard-module-grid {
     gap: 6px;
   }
 
-  .dashboard-view .dashboard-quick-actions button {
-    min-height: 44px;
-    padding: 6px 4px;
-    font-size: 0.72rem;
-    line-height: 1.15;
+  .dashboard-view .dashboard-module-tile {
+    min-height: 72px;
+    padding: 8px 4px;
+    gap: 5px;
+  }
+
+  .dashboard-view .dashboard-module-label {
+    font-size: 0.68rem;
   }
 
   /* Compact mini calendar */
