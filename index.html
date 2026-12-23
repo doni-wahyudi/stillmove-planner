@@ -13,10 +13,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Planner" />
 
-    <!-- PWA Manifest -->
-    <link rel="manifest" href="./manifest.json" />
+    <!-- PWA Manifest (absolute path: relative hrefs get rewritten to hashed assets, which breaks the manifest's relative start_url/icons) -->
+    <link rel="manifest" href="/stillmove-planner/manifest.json" />
 
     <!-- Icons -->
+    <link rel="apple-touch-icon" href="./icons/AppImages/ios/180.png" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📋</text></svg>" />
 
     <!-- Fonts -->
