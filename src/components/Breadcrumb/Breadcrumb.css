@@ -11,6 +11,10 @@
 }
 
 .breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 0;
+  min-width: 0;
   color: var(--accent-primary);
   text-decoration: none;
 }
@@ -42,7 +46,8 @@
 
 @media (max-width: 640px) {
   .breadcrumb {
-    padding: 10px 16px 0;
+    padding: 8px 16px 0;
+    line-height: 1.4;
     overflow-x: auto;
     white-space: nowrap;
     flex-wrap: nowrap;

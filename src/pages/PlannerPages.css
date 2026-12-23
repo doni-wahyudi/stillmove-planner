@@ -2511,4 +2511,45 @@
   .canvas-toolbar > * {
     flex-shrink: 0;
   }
+
+  /* Kanban filters: stack into full-width rows */
+  .kanban-filter-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .kanban-filter-group {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .kanban-filter-group select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .kanban-filter-row .clear-filters-btn {
+    align-self: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Weekly schedule: fit all 7 days on screen */
+  .weekly-time-axis {
+    width: 38px;
+  }
+
+  .weekly-time-axis__hour {
+    font-size: 0.6rem;
+  }
+
+  .weekly-day-col {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .weekly-day-col__header strong {
+    font-size: 0.62rem;
+  }
 }

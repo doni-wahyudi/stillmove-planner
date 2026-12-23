@@ -9,7 +9,7 @@
   right: 0;
   z-index: 1000;
   height: calc(60px + env(safe-area-inset-bottom, 0px));
-  padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 2px calc(4px + env(safe-area-inset-bottom, 0px));
   background: var(--bg-surface);
   border-top: 1px solid var(--border-default);
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
@@ -35,7 +35,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 4px 2px;
+  padding: 4px 0;
   text-decoration: none;
   color: var(--text-secondary);
   background: transparent;
@@ -88,8 +88,9 @@
 }
 
 .bottom-nav-label {
-  font-size: 0.6875rem;
+  font-size: 0.65rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1.1;
   text-align: center;
   width: 100%;

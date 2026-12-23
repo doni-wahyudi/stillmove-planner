@@ -365,7 +365,11 @@ export function DashboardPage() {
               </span>
             ))}
             {todayBlocks.length === 0 && (
-              <p className="sm-empty-state">{t('dashboard.noBlocksToday')}</p>
+              <p className="sm-empty-state">
+                {data.habits.length === 0
+                  ? t('dashboard.noHabitsYet')
+                  : t('dashboard.noBlocksToday')}
+              </p>
             )}
           </div>
         )}

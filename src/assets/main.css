@@ -678,9 +678,10 @@ select:focus-visible,
         min-width: auto;
     }
 
-    /* Increase touch targets on mobile */
+    /* Increase touch targets on mobile.
+       Anchors are excluded: inline links (breadcrumbs, brand, card links)
+       should not be forced to 44px boxes. Nav links set their own min-height. */
     button,
-    a,
     input[type="checkbox"],
     input[type="radio"],
     select {

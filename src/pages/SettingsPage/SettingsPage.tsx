@@ -559,7 +559,6 @@ export function SettingsPage() {
                   </div>
                   <select
                     className="form-select"
-                    style={{ width: '190px' }}
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as 'en' | 'id')}
                     aria-label={t('settings.language')}
